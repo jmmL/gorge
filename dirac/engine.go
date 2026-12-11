@@ -251,6 +251,16 @@ func (s *State) StepOne(d *Decision) {
 // place (a single option, elision on).
 func (s *State) Elides(d *Decision) bool { return d.N == 1 && s.cfg&cfgNoElide == 0 }
 
+// SetNoElide turns pass-elision off (on) for this position from here: a copy of a served game (which poses every
+// decision) can search the way the engine plays unserved, with single-option decisions applied as they come.
+func (s *State) SetNoElide(on bool) {
+	if on {
+		s.cfg |= cfgNoElide
+	} else {
+		s.cfg &^= cfgNoElide
+	}
+}
+
 // Elide answers d as StepInto's elision does: its lone option, counted in
 // Skipped.
 func (s *State) Elide(d *Decision) {

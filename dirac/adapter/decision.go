@@ -123,6 +123,9 @@ func (g *Game) priorityEntry(p uint8, x dirac.Action) entry {
 		e.key = 4<<40 | zidx<<8 | uint64(mode)
 	default:
 		e.opt.Kind, e.opt.Mode = "cast", canon.CastModeOf(c)
+		if e.opt.Mode != "" {
+			e.opt.Label += " (" + e.opt.Mode + ")" // a kicked / flashback / ... cast is told apart from the plain one by its label (gorge: "Cast X (kicked)")
+		}
 		e.opt.AltCostIndex = canon.CastAlt(c)
 		e.key, e.plan = g.castKey(p, x, po, zidx)
 	}

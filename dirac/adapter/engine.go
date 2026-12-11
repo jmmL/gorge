@@ -26,6 +26,8 @@ type Engine struct {
 	sets    []cardset.Set
 	reg     *cards.Registry
 	surface dirac.Surface
+	// extra is ExtraDecks at New: decks whose cards a two-seat game's table also holds (kernel.go)
+	extra [][]cardset.Entry
 }
 
 // New is an engine over the named sets, tried in order for each game. A set whose
@@ -34,7 +36,7 @@ func New(sets []string, reg *cards.Registry, surface dirac.Surface) (*Engine, er
 	if len(sets) == 0 {
 		return nil, errors.New("dirac: no card sets")
 	}
-	e := &Engine{reg: reg, surface: surface}
+	e := &Engine{reg: reg, surface: surface, extra: ExtraDecks}
 	for _, n := range sets {
 		s, err := cardset.ByName(n)
 		if err != nil {
@@ -170,6 +172,12 @@ func (e *Engine) table(c game.Config) (cardset.Set, *kop.Table, error) {
 	var best error
 	fewest := -1
 	for _, s := range e.sets {
+		if len(c.Decks) == 2 && len(e.extra) > 0 {
+			// a table the extra cards' guards refuse plays without them; a seat reading them finds them missing
+			if tbl, err := matchupExtra(s, c.Decks, e.extra); err == nil {
+				return s, tbl, nil
+			}
+		}
 		tbl, err := matchup(s, c.Decks)
 		if err == nil {
 			return s, tbl, nil
