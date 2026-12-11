@@ -549,6 +549,9 @@ type parkedData struct {
 	// instead of deciding when the wait is cancelled). Set only by the Env
 	// branch of projectNext, like env above.
 	wantsSearchSlot bool
+	// game, when non-nil, is a fork of the running game for this decision's GameSeat actor (gameseat.go), taken
+	// under the lock by projectNext and read by parkSeat's DecideGame outside it.
+	game game.Game
 }
 
 // projectNext reads the engine's current pending decision and projects the
@@ -652,6 +655,9 @@ func projectNextData(m *match, seats []seat.Seat, brd *botpolicy.Board) *parkedD
 	// !isHuman guard mirrors parkSeat's HumanSeat-first order: a HumanSeat
 	// never implements bots.EnvSeat today, but if one ever did, the human
 	// must still be parked on a View, not silently handed an Env.
+	if _, ok := seats[d.Player].(GameSeat); ok && !isHuman {
+		return &parkedData{p: d.Player, dc: dc, game: m.g.Fork()}
+	}
 	if es, ok := seats[d.Player].(bots.EnvSeat); ok && !isHuman && es.WantsEnv(&dc) {
 		return m.envData(d.Player, &dc, brd, es)
 	}
@@ -735,6 +741,12 @@ func parkSeat(ctx context.Context, seats []seat.Seat, pd *parkedData, undo <-cha
 			cancel()
 			return &parkedDecision{p: pd.p, in: in, err: err}
 		}
+	}
+	if gs, ok := seats[pd.p].(GameSeat); ok && pd.game != nil {
+		cctx, cancel := decisionCtx(ctx, seats[pd.p])
+		in, err := gs.DecideGame(cctx, pd.game, pd.dc)
+		cancel()
+		return &parkedDecision{p: pd.p, in: in, err: err}
 	}
 	if bs, ok := seats[pd.p].(heuristic.BoardSeat); ok && pd.isBoard {
 		in, err := bs.DecideBoard(ctx, pd.brd, pd.dc)

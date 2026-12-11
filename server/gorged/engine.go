@@ -104,7 +104,7 @@ func (c *config) diracColumn(reg *cards.Registry, running *adapter.Engine, cmdPo
 }
 
 // openDiracSets is a dirac engine over a comma-separated set list, on the
-// surface this server's games pose: autopay under -sbv2, full otherwise.
+// surface this server's games pose: autopay under -sbv2 or -dirac-autopay, full otherwise.
 func (c config) openDiracSets(reg *cards.Registry, list string) (*adapter.Engine, error) {
 	var sets []string
 	for _, s := range strings.Split(list, ",") {
@@ -113,7 +113,7 @@ func (c config) openDiracSets(reg *cards.Registry, list string) (*adapter.Engine
 		}
 	}
 	surface := dirac.SurfaceFull
-	if c.sbv2 {
+	if c.sbv2 || c.diracAutopay {
 		surface = dirac.SurfaceAutopay // what the v2 wire poses, which casts by engine auto-pay
 	}
 	return adapter.New(sets, reg, surface)

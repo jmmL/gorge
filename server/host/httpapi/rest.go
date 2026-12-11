@@ -506,6 +506,9 @@ type CreateGameRequest struct {
 	// 0 — "0 disables the pre-game round" — is distinguishable from an
 	// omitted field, which keeps the server default.
 	Mulligans *int `json:"mulligans,omitempty"`
+	// Seed, when set, fixes the game's seed (deck shuffles, deal and match) instead of a random one, so two games
+	// can share a deal with their decks swapped (paired evaluation). Omitted keeps the random seed.
+	Seed *uint64 `json:"seed,omitempty"`
 	// PairedBot chooses the table's paired bot: a name from
 	// GET /api/capabilities, or "off" for none. Omitted takes the server's
 	// default (gorged -paired-bot).
@@ -558,6 +561,8 @@ type CreateGameOptions struct {
 	// Mulligans is the validated mulligan allowance; nil keeps the builder's
 	// server-side default.
 	Mulligans *int
+	// Seed is the request's fixed game seed; nil mints a random one.
+	Seed *uint64
 	// PairedBot is the request's choice, unchecked: the registry refuses a
 	// table naming a bot it does not offer.
 	PairedBot string
@@ -697,7 +702,7 @@ func (h *handler) games(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resp, err := h.opts.CreateGame(CreateGameOptions{
-		Format: format, HumanDeck: req.HumanDeck, BotDeck: req.BotDeck, BotPolicy: req.BotPolicy, Mulligans: req.Mulligans, PairedBot: req.PairedBot,
+		Format: format, HumanDeck: req.HumanDeck, BotDeck: req.BotDeck, BotPolicy: req.BotPolicy, Mulligans: req.Mulligans, Seed: req.Seed, PairedBot: req.PairedBot,
 		Seats: seats, Humans: humans, Decks: req.Decks,
 	})
 	var refused DeckRefused

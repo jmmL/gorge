@@ -309,6 +309,8 @@ type config struct {
 	// each two-seat constructed AutoMana human seat with a V2HumanSeat. Off by
 	// default so an unmounted server is byte-identical to today.
 	sbv2 bool
+	// diracAutopay is -dirac-autopay: dirac tables pose the autopay surface (what the a-line models train on)
+	diracAutopay bool
 	// events is the -events flag: host 4-seat draft events under /api/events
 	// (eventhost; persistence under <dir>/events). Off by default so a
 	// server that never turned it on keeps the spectator/bot surface it had
@@ -539,6 +541,7 @@ func serveFlags() (*flag.FlagSet, *config) {
 	fs.StringVar(&c.manabrewAddr, "manabrew-addr", "", "serve the ManaBrew routes on a separate listen address instead of the main one (implies -manabrew)")
 	fs.DurationVar(&c.manabrewThink, "manabrew-think", 0, "override the human-seat think timeout while -manabrew is on (0 = inherit the server default)")
 	fs.StringVar(&c.manabrewOriginsRaw, "manabrew-origins", "", "comma-separated browser origins (scheme://host[:port], no wildcard) allowed to call the ManaBrew routes and POST /api/games cross-origin (CORS). Empty adds no CORS headers")
+	fs.BoolVar(&c.diracAutopay, "dirac-autopay", false, "under -engine dirac, pose the autopay surface (casts paid by the engine's own plan, as the a-line models train) rather than the full one")
 	fs.BoolVar(&c.sbv2, "sbv2", false, "mount the SpellBench v2 human-seat HTTP routes (server/host/sbv2http) on the main listener; requires -humans or -vsbot")
 	fs.BoolVar(&c.events, "events", false, "host 4-seat draft events under /api/events (eventhost; persistence under <dir>/events)")
 	fs.IntVar(&c.maxEvents, "max-events", 4, "maximum draft events not yet COMPLETE")

@@ -162,6 +162,9 @@ func (c config) createGame(r *host.Registry, gate *seatGate, cmdPool, conPool []
 		if err != nil {
 			return httpapi.CreateGameResponse{}, err
 		}
+		if req.Seed != nil { // a fixed seed (paired games); see httpapi.CreateGameRequest.Seed
+			seed = *req.Seed
+		}
 		shuffled := host.SeededShuffle(seed, pool)
 		id := host.NextGameID(r)
 		decks := shuffled
