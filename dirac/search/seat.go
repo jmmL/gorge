@@ -344,7 +344,7 @@ func (sr *Searcher) lazyPoint(s *dirac.State, d *dirac.Decision, pt *point) bool
 	if int(d.N) > MaxCands {
 		return false
 	}
-	kind := kindOf(d, &o.Kinds, o.Limit)
+	kind := sr.kindAt(s, d)
 	if kind == kindNone {
 		return false
 	}

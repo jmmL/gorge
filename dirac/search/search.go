@@ -562,6 +562,9 @@ func (sr *Searcher) Search(root *dirac.State, seatSeed uint64) *Result {
 			res.CandAct[i] = dirac.Action(pt.acts[pt.off[i]])
 		}
 	}
+	if sr.Opts.PolicyOnly {
+		return sr.policyOnly(res, pt) // policyonly.go
+	}
 	// LandSearch's land root (landsearch.go): no root noise, and Sample
 	// defers the drop only for a line above it
 	landRoot := sr.Opts.LandSearch && d.Options[bot].Kind() == dirac.AkPlayLand

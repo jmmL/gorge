@@ -134,6 +134,16 @@ type Options struct {
 	Noise, Sample                bool
 	DirichletAlpha, DirichletEps float64
 	ChoiceSalt                   uint64
+	// PolicyOnly (local, mtg-rl; policyonly.go, from the exploit lane): no tree
+	// search. The root's candidates and network priors are built as a search's
+	// are and the move is drawn from the prior, PolicyGreedy its argmax.
+	PolicyOnly, PolicyGreedy bool
+	// SeqDecl (local, mtg-rl organic): an attackers or blockers decision is
+	// searched one pick at a time, as a single-choice point over its offered
+	// options (attack with X ... done) whose priors are the options' own
+	// logits, instead of as subsets scored as independent choices. For a
+	// network that scores one pick at a time.
+	SeqDecl bool
 
 	// The self-play options (gorge bots/azmcts), each 0 = off, the
 	// search exactly as without it. PriorRankMaxOptions and ForcedK are

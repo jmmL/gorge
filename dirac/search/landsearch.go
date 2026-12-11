@@ -92,6 +92,9 @@ func libSearch(d *dirac.Decision) bool {
 // than Limit but at most Limit distinct cards is a choose point.
 func (sr *Searcher) kindAt(s *dirac.State, d *dirac.Decision) uint8 {
 	k := kindOf(d, &sr.Opts.Kinds, sr.Opts.Limit)
+	if sr.Opts.SeqDecl && (k == kindAttackers || k == kindBlockers) {
+		k = kindChoose // seqdecl (local, mtg-rl organic): one pick of the declaration, the options' own logits
+	}
 	if k == kindNone && sr.Opts.DedupSearch && sr.Opts.Kinds.Choose && libSearch(d) {
 		n := 0
 		for i := 0; i < int(d.N); i++ {
