@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keywordTexts } from '../lib/keywordtext';
   import type { CardView } from '../protocol';
   import CardImage from './CardImage.svelte';
   import CardDetail from './CardDetail.svelte';
@@ -127,7 +128,7 @@
   const MARK_CAP = 3;
   const shownMarks = $derived(marks.slice(0, MARK_CAP));
   const hiddenMarks = $derived(marks.length - shownMarks.length);
-  const allMarks = $derived((card.keywords ?? []).join(', '));
+  const allMarks = $derived(keywordTexts(card.keywords).join(', '));
 
   // Counters, sorted so a map's iteration order can never reach the rendered
   // output (determinism contract). Two letters, not one: P1P1 and a poison

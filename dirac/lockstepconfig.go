@@ -15,14 +15,46 @@ const (
 	SurfaceFull Surface = iota
 	// SurfaceAutopay offers such a play only when the floating pool pays it.
 	SurfaceAutopay
+	// SurfacePlay is the surface for games that are played rather than
+	// checked against gorge (training, search, the arena): every castable
+	// spell, including the casts gorge's payment planner never prices and the
+	// autopay surface therefore leaves out unless mana already floats -- an
+	// {X} cost (Wildwood Scourge), an either-or additional cost (Eaten
+	// Alive), a target-conditional reduction (Luminous Rebuke). See
+	// PlayConfig.
+	SurfacePlay
 )
+
+// PlayConfig is SurfacePlay's configuration: the full lockstep surface, which
+// offers those casts by lowering a potential play (GorgeLowering: the planner's
+// sources tapped into the pool as the cast begins) and is verified against
+// gorge like the autopay one. Exp 160: over 11,200 random-play games of the 80
+// sample decks it offers Eaten Alive in 94% of the main-phase spots it is held
+// with six untapped lands (autopay: 0.1%), Wildwood Scourge 100% (0%), Goblin
+// Negotiation 90% (0.3%), Luminous Rebuke 76% (0.01%), poses no decision kind
+// the autopay surface does not, and never panicked. The kernel's own rules
+// census (every Gorge* setting off) is not used: its payment panicked ("autopay
+// found no plan") on Dreadwing Scavenger cast through Muldrotha, the Gravetide
+// with Dismal Backwater and two Thornwood Falls, tapping {U}{U} for {1}{U}{B}.
+//
+// GorgeAltAdd is off here: gorge's either-or ask also lists the parts that
+// cannot be paid (Eaten Alive's "Sacrifice 1 creature" with no creature), and
+// choosing one quietly undoes the cast with the lands already tapped. Off, only
+// the payable parts are posed, the shape Config.GorgeAltAdd names for a search
+// or a policy (no no-op answer to loop on) and the one a person can read.
+func PlayConfig() Config {
+	cfg := LockstepConfig(SurfaceFull)
+	cfg.GorgeAltAdd = false
+	return cfg
+}
 
 // LockstepConfig is the configuration the lockstep verifies against gorge on
 // surface: the one on which the kernel and gorge offer and play the same game.
 // The caller adds what lockstep leaves to it: NoElide, Mulligans, RecordChance,
 // ArrangeRestOrder and AutoDivide, and a Commander game's Commander and
 // Commanders; the seats carry no commander (-1, since 0 indexes a seat's first
-// deck card) until it sets them.
+// deck card) until it sets them. SurfacePlay takes SurfaceFull's configuration
+// (PlayConfig).
 func LockstepConfig(surface Surface) Config {
 	return Config{
 		Commanders:          noCommanders(),

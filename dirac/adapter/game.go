@@ -230,8 +230,11 @@ func (g *Game) EngineKey() string {
 }
 
 func surfaceName(s dirac.Surface) string {
-	if s == dirac.SurfaceAutopay {
+	switch s {
+	case dirac.SurfaceAutopay:
 		return "autopay"
+	case dirac.SurfacePlay:
+		return "play"
 	}
 	return "full"
 }

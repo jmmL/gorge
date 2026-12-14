@@ -937,13 +937,33 @@ func (g *Game) labelModes(d *decision.Decision) {
 		card, sa = g.kp.Stack[top].Card, g.stackSA(&g.kp.Stack[top])
 	}
 	f := g.face(card)
-	if sa == nil || f == nil || sa.API != "Charm" {
+	if sa == nil || f == nil {
 		return
+	}
+	// A charm's options carry the printed mode index. A GenericChoice ("sacrifice
+	// a permanent, discard a card, or lose 3 life") poses only its payable choices,
+	// densely, so its label comes from the kernel's own option, whose mode is the
+	// choice's place in Choices$; the ability may be a sub of the one on the stack.
+	generic := false
+	if sa.API != "Charm" {
+		if g.d.Sub != dirac.ChGenBranch {
+			return
+		}
+		for ; sa != nil && sa.API != "GenericChoice"; sa = sa.Sub {
+		}
+		if sa == nil {
+			return
+		}
+		generic = true
 	}
 	choices := strings.Split(sa.Params["Choices"], ",")
 	for i := range d.Options {
 		o := &d.Options[i]
-		if m := int(g.canons[i].Mode()); o.Kind == "mode" && m < len(choices) {
+		m := int(g.canons[i].Mode())
+		if generic {
+			m = int(g.acts[i].Mode())
+		}
+		if o.Kind == "mode" && m < len(choices) {
 			name := strings.TrimSpace(choices[m])
 			o.Label = effects.CharmModeLabel(cards.ResolveSVar(f.SVars, name), name)
 		}

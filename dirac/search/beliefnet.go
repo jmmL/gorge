@@ -753,7 +753,9 @@ func (sr *Searcher) corpusPool(s *dirac.State, p, seat uint8, r *dirac.Rand, n i
 	for _, c := range seen {
 		mask |= CardColours(s.Table(), c)
 	}
-	sr.Belief.deal(r, seen, mask, n, pool)
+	if _, over := sr.Belief.deal(r, seen, mask, n, pool, sr.Opts.UnbiasedDeal); over {
+		sr.St.DealOverflow++
+	}
 }
 
 // beliefRedeal is redeal's opponent deal with a learned belief set: the

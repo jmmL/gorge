@@ -71,9 +71,17 @@ func NewBelief(t *kop.Table, decks [][]dirac.CardID) *Belief {
 	return b
 }
 
+// maxDealList bounds the residual a unbiased deal holds on the stack; a
+// longer list falls back to the original truncating walk.
+const maxDealList = 256
+
 // deal draws a list for seen (sorted, with its colour mask) and writes n
-// cards for the hidden objects into out.
-func (b *Belief) deal(r *dirac.Rand, seen []dirac.CardID, mask uint8, n int, out []dirac.CardID) int {
+// cards for the hidden objects into out. With unbiased, a residual (list
+// minus seen) longer than out is shuffled whole before n are kept (exp 134);
+// otherwise cards past len(out) in card-ID order are dropped before the
+// shuffle, so later IDs are never dealt (STRATEGY_REVIEW_2026-12-12
+// Finding 1). The two are bit-identical when the residual fits.
+func (b *Belief) deal(r *dirac.Rand, seen []dirac.CardID, mask uint8, n int, out []dirac.CardID, unbiased bool) (int, bool) {
 	var di int
 	if c := b.cover[mask&0x1f]; len(c) > 0 {
 		di = int(c[r.IntN(len(c))])
@@ -81,8 +89,18 @@ func (b *Belief) deal(r *dirac.Rand, seen []dirac.CardID, mask uint8, n int, out
 		di = r.IntN(len(b.decks))
 	}
 	l := b.decks[di]
+	if unbiased && len(l) <= maxDealList {
+		var tmp [maxDealList]dirac.CardID
+		k := residual(l, seen, tmp[:])
+		if k > len(out) {
+			r.ShuffleCards(tmp[:k])
+			copy(out, tmp[:len(out)])
+			return min(len(out), n), true
+		}
+	}
 	m := 0
 	si := 0
+	over := false
 	for _, c := range l { // l minus the seen multiset (both sorted)
 		for si < len(seen) && seen[si] < c {
 			si++
@@ -94,6 +112,8 @@ func (b *Belief) deal(r *dirac.Rand, seen []dirac.CardID, mask uint8, n int, out
 		if m < len(out) {
 			out[m] = c
 			m++
+		} else {
+			over = true
 		}
 	}
 	r.ShuffleCards(out[:m])
@@ -108,7 +128,25 @@ func (b *Belief) deal(r *dirac.Rand, seen []dirac.CardID, mask uint8, n int, out
 		}
 		m++
 	}
-	return m
+	return m, over
+}
+
+// residual writes l minus the seen multiset (both sorted) into out and
+// returns its length (out must hold len(l)).
+func residual(l, seen []dirac.CardID, out []dirac.CardID) int {
+	k, si := 0, 0
+	for _, c := range l {
+		for si < len(seen) && seen[si] < c {
+			si++
+		}
+		if si < len(seen) && seen[si] == c {
+			si++
+			continue
+		}
+		out[k] = c
+		k++
+	}
+	return k
 }
 
 // marked counts the flagged cards among cs.

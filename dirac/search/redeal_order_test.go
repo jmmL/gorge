@@ -149,7 +149,7 @@ func TestRedealSkipsADepartedSeat(t *testing.T) {
 			mask |= CardColours(want.Table(), c)
 		}
 		pool := make([]dirac.CardID, want.HandSize(2)+want.LibrarySize(2))
-		sr.Belief.deal(&r, seen[:ns], mask, len(pool), pool)
+		sr.Belief.deal(&r, seen[:ns], mask, len(pool), pool, false)
 		want.DealHidden(2, &r, pool)
 		for p := uint8(0); p < 3; p++ {
 			if g, w := hiddenOf(&got, p), hiddenOf(&want, p); !slices.Equal(g, w) {

@@ -79,13 +79,17 @@ func botPolicyOffered(raw string) ([]string, error) {
 //     decklists (botPolicyOffered), no duplicates (also there), and it must
 //     contain -bot-policy.
 //   - -bot-policy: the ordinary default for a vs-bot request that omits
-//     bot_policy. It must be registered, offered, support BOTH formats and
-//     seat at least 2, because a default that lacks a format would let an
-//     omitted-field request reach a policy that then refuses it. A
+//     bot_policy. It must be registered, offered, support every format in
+//     formats (serve passes the -format list; none given means BOTH formats)
+//     and seat at least 2, because a default that lacks a format would let an
+//     omitted-field request reach a policy that then refuses it. A request
+//     for a format the server does not table is refused by name in the create
+//     flow (createGame's format check), so a constructed-only default (the
+//     a-line arena's crowned bot) is safe on a constructed-only server. A
 //     decklist-reading policy is refused as a default too: the default is
 //     what an omitted-field request plays against, and that request always
 //     seats a human.
-func validateBotPolicyFlags(def, offeredRaw string) (string, []string, error) {
+func validateBotPolicyFlags(def, offeredRaw string, formats ...host.Format) (string, []string, error) {
 	offered, err := botPolicyOffered(offeredRaw)
 	if err != nil {
 		return "", nil, err
@@ -103,7 +107,10 @@ func validateBotPolicyFlags(def, offeredRaw string) (string, []string, error) {
 	if !containsString(offered, def) {
 		return "", nil, fmt.Errorf("-bot-policy %q is not in -bot-policies (offered: %s)", def, strings.Join(offered, ", "))
 	}
-	for _, f := range []host.Format{host.FormatConstructed, host.FormatCommander} {
+	if len(formats) == 0 {
+		formats = []host.Format{host.FormatConstructed, host.FormatCommander}
+	}
+	for _, f := range formats {
 		if !containsString(entry.Formats, f.String()) {
 			return "", nil, fmt.Errorf("-bot-policy %q does not support the %s format (formats: %s)", def, f, strings.Join(entry.Formats, ", "))
 		}

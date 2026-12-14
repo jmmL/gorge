@@ -211,14 +211,26 @@
       {@const landPlay = opt?.list.find((action) => action.kind === 'play_land')}
       <!-- Auto Mana already supplies CAST for its matching base cast. Keep
            unrelated offers visible, but remove that exact legacy duplicate. -->
-      {@const legacyActions = opt?.list.filter((action) => action.index !== payment?.base_option_index) ?? []}
+      {@const legacyActions = opt?.list.filter((action) => action.index !== payment?.base_option_index && !(payment && action.kind === 'cast' && action.mode)) ?? []}
+      <!-- A card with a CAST shortcut may also be offered other ways to cast it
+           (kicked, flashback, ...: the option's mode). Each gets its own worded
+           chip under CAST, so the choice is as visible as the plain cast instead
+           of a lone glyph whose meaning shows only on hover. -->
+      {@const castVariants = payment && opt ? opt.list.filter((action) => action.kind === 'cast' && action.mode && action.index !== payment.base_option_index) : []}
       <!-- The float-gated abilities a hand card would gain once mana floats
            (laterByObj): a plan-less cast is one of them, so a hand card with
            no live option and no payment action still gets a badge whose menu
            opens to a disabled "(tap other mana first)" row. The badge is now
            a pure count of live + later rows. -->
-      {@const late = !payment && opt ? (opt.later ?? []) : []}
-      {@const actionCount = legacyActions.length + late.length}
+      <!-- A "later" row is dropped once the card already has a live cast: on an
+           engine that pays for itself (dirac) "(tap other mana first)" is never
+           actionable, and beside the live cast it reads as a second, broken one. -->
+      {@const late = !payment && opt && !legacyActions.some((action) => action.kind === 'cast') ? (opt.later ?? []) : []}
+      <!-- A lone cast with no payment plan (a cast the planner cannot price, such
+           as Eaten Alive's either-or cost) gets the same worded CAST chip as a
+           planned one, instead of a glyph; the cost choice follows as a prompt. -->
+      {@const soloCast = !payment && late.length === 0 && legacyActions.length === 1 && legacyActions[0].kind === 'cast' ? legacyActions[0] : null}
+      {@const actionCount = soloCast ? 0 : legacyActions.length + late.length}
       {@const showAffordance = !!opt && actionCount > 0 && !(actionCount === 1 && landPlay)}
       <!-- The paired bot's pick names this card: what it would cast or play. -->
       {@const advised = opt || payment ? botPick.obj(c.id) : null}
@@ -326,6 +338,11 @@
         {/if}
         {#if payment}
           <button class="payment-shortcut" type="button" data-payment-card={payment.id} use:pointerRelease aria-label={autoPay ? `Cast ${c.name} with suggested mana` : `Cast ${c.name}, then choose mana`} title={autoPay ? 'Cast with suggested mana' : 'Cast, then choose the mana to pay with'} onclick={(event) => onCastPayment?.(payment, event.ctrlKey)}>CAST</button>
+          {#each castVariants as v, j (v.index)}
+            <button class="payment-shortcut cast-variant" type="button" data-cast-variant={v.mode} style:top="calc(1px + {j + 1} * 1.5rem)" use:pointerRelease aria-label={v.label} title={v.label} onclick={(event) => opt?.post(v.index, false, event.ctrlKey)}>{v.mode?.toUpperCase()}</button>
+          {/each}
+        {:else if soloCast && opt}
+          <button class="payment-shortcut" type="button" data-solo-cast={soloCast.index} use:pointerRelease aria-label={soloCast.label} title={soloCast.label} onclick={(event) => opt.post(soloCast.index, false, event.ctrlKey)}>{soloCast.mode ? soloCast.mode.toUpperCase() : 'CAST'}</button>
         {:else if landPlay && opt}
           <button class="payment-shortcut" type="button" data-play-land={landPlay.index} use:pointerRelease aria-label={landPlay.label} title={landPlay.label} onclick={(event) => opt.post(landPlay.index, false, event.ctrlKey)}>PLAY</button>
         {/if}
@@ -661,6 +678,8 @@
     cursor: pointer;
   }
   .payment-shortcut:hover { border-color: var(--ink); color: var(--felt-sunk); }
+  .cast-variant { background: var(--felt-sunk); color: var(--offered); }
+  .cast-variant:hover { color: var(--offered); }
   /* The menu opens UP, above the fan, so it is never clipped by the board's
      bottom edge (the fan's own row is at the bottom of the felt). */
   .menu {

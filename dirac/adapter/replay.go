@@ -24,8 +24,11 @@ func ForKey(key string, reg *cards.Registry) (*Engine, error) {
 		return nil, fmt.Errorf("dirac: engine key %q names no set and surface", key)
 	}
 	surface := dirac.SurfaceFull
-	if parts[1] == surfaceName(dirac.SurfaceAutopay) {
+	switch parts[1] {
+	case surfaceName(dirac.SurfaceAutopay):
 		surface = dirac.SurfaceAutopay
+	case surfaceName(dirac.SurfacePlay):
+		surface = dirac.SurfacePlay
 	}
 	return New(parts[:1], reg, surface)
 }

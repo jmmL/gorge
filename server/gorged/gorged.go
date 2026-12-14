@@ -311,6 +311,9 @@ type config struct {
 	sbv2 bool
 	// diracAutopay is -dirac-autopay: dirac tables pose the autopay surface (what the a-line models train on)
 	diracAutopay bool
+	// diracPlay is -dirac-play: dirac tables pose the play surface (every castable spell, paid by the engine; what the
+	// a-line models train on from exp 160)
+	diracPlay bool
 	// events is the -events flag: host 4-seat draft events under /api/events
 	// (eventhost; persistence under <dir>/events). Off by default so a
 	// server that never turned it on keeps the spectator/bot surface it had
@@ -541,6 +544,7 @@ func serveFlags() (*flag.FlagSet, *config) {
 	fs.StringVar(&c.manabrewAddr, "manabrew-addr", "", "serve the ManaBrew routes on a separate listen address instead of the main one (implies -manabrew)")
 	fs.DurationVar(&c.manabrewThink, "manabrew-think", 0, "override the human-seat think timeout while -manabrew is on (0 = inherit the server default)")
 	fs.StringVar(&c.manabrewOriginsRaw, "manabrew-origins", "", "comma-separated browser origins (scheme://host[:port], no wildcard) allowed to call the ManaBrew routes and POST /api/games cross-origin (CORS). Empty adds no CORS headers")
+	fs.BoolVar(&c.diracPlay, "dirac-play", false, "under -engine dirac, pose the play surface: every castable spell, paid by the engine (Eaten Alive, {X} spells and Luminous Rebuke included, which the autopay surface leaves out); overrides -dirac-autopay")
 	fs.BoolVar(&c.diracAutopay, "dirac-autopay", false, "under -engine dirac, pose the autopay surface (casts paid by the engine's own plan, as the a-line models train) rather than the full one")
 	fs.BoolVar(&c.sbv2, "sbv2", false, "mount the SpellBench v2 human-seat HTTP routes (server/host/sbv2http) on the main listener; requires -humans or -vsbot")
 	fs.BoolVar(&c.events, "events", false, "host 4-seat draft events under /api/events (eventhost; persistence under <dir>/events)")
@@ -634,7 +638,13 @@ func serve(ctx context.Context, c config, ln net.Listener) error {
 	// -bot-policy and -bot-policies are validated together:
 	// a default that is not offered, or an offered set missing a
 	// registered name, must fail before any listener opens.
-	def, offered, err := validateBotPolicyFlags(c.botPolicy, c.botPoliciesRaw)
+	// The default must play every format this server tables (-format); a bad
+	// -format list keeps the old both-formats rule and is named below.
+	need := []host.Format{host.FormatConstructed, host.FormatCommander}
+	if f := c; f.applyFormats() == nil {
+		need = f.formats
+	}
+	def, offered, err := validateBotPolicyFlags(c.botPolicy, c.botPoliciesRaw, need...)
 	if err != nil {
 		return err
 	}

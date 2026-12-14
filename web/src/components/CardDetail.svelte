@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keywordTexts } from '../lib/keywordtext';
   import type { CardView } from '../protocol';
   import { oracle, type OracleCard } from '../lib/oracle';
   import { detailLayout, placePanel, PLATE_WIDTH, type AnchorRect } from '../lib/carddetail.svelte';
@@ -64,12 +65,11 @@
   // and nothing here decides what either kind DOES. Neither is hidden: this
   // client shows its working. They are just not the same voice, so the words
   // are set as words and the notation is set as a value, in the data face.
-  const isNotation = (k: string) => /[:<>$|]/.test(k);
   // A permanent can hold one keyword twice (two Rancors, a haste-granting
-  // effect on a creature with haste); it reads once.
-  const keywords = $derived([...new Set(card.keywords ?? [])]);
-  const abilities = $derived(keywords.filter((k) => !isNotation(k)));
-  const engineKeywords = $derived(keywords.filter(isNotation));
+  // effect on a creature with haste); it reads once. The script's notation is
+  // written for a player ("Kicker:2 G" -> "Kicker {2}{G}") and its internal
+  // lines (etbCounter:...) are dropped: the rule text is on the card itself.
+  const abilities = $derived(keywordTexts(card.keywords));
 
   // Oracle text is best-effort: the default resolver is the async catalog,
   // which with no meta tag resolves null without a request. The panel
@@ -259,14 +259,6 @@
         <dt>Abilities</dt>
         <dd class="chips">
           {#each abilities as kw (kw)}<span class="kw">{kw}</span>{/each}
-        </dd>
-      </div>
-    {/if}
-    {#if engineKeywords.length}
-      <div class="row row--set">
-        <dt>Engine keywords</dt>
-        <dd class="chips">
-          {#each engineKeywords as kw (kw)}<span class="kw kw--notation data">{kw}</span>{/each}
         </dd>
       </div>
     {/if}
@@ -465,15 +457,6 @@
     padding: 0 var(--sp-2);
     font-size: var(--t-11);
     line-height: 1.6;
-  }
-  /* Engine notation breaks at its own separators, never mid-word. */
-  .kw--notation {
-    background: none;
-    padding: 0;
-    color: var(--ink-faint);
-    font-size: var(--t-10);
-    line-height: 1.5;
-    overflow-wrap: anywhere;
   }
 
   /* The printed text, when a catalog is configured. Full ink: this is the

@@ -43,6 +43,75 @@ func (s *State) InitNStart(tbl *Table, decks [MaxSeats][]CardID, n uint8, seed u
 	if n < 2 || n > MaxSeats {
 		panic("kernel: seat count out of range")
 	}
+	s.initCore(tbl, n, seed, cfg)
+	ns := int(s.nSeats())
+	for p := 0; p < ns; p++ {
+		if len(decks[p]) > MaxDeck {
+			panic("kernel: deck larger than MaxDeck")
+		}
+		s.pl[p].life = int16(s.startingLife())
+		s.pl[p].cmd = NoObj
+	}
+	for p := 0; p < ns; p++ {
+		for _, c := range decks[p] {
+			if int(s.nobj) >= MaxObj {
+				panic("kernel: decks larger than MaxObj") // a pod of full Commander decks, past the four-seat build's objects
+			}
+			o := s.nobj
+			s.nobj++
+			s.objs[o] = object{card: c, chosen: 255, zone: kop.ZoneLibrary, slot: NoSlot, acts: uint8(p) << objOwnerShift}
+			s.mintBirth(o)
+			s.touch(o)
+			s.pl[p].libBottom(o)
+		}
+		// The seat's planar deck follows its library in object order, as
+		// gorge's genesis deal numbers it (deck, sideboard, plane, then the
+		// next seat). The projection compares object ids, so the order is
+		// load-bearing.
+		s.initPlanarSeat(uint8(p), &cfg)
+	}
+	s.initSideboards(&cfg)
+	if s.g.on {
+		if why := s.initStallDecks(s.k()); why != StallNone && !PlayPastInitStall {
+			s.stall(why) // loud; a built matchup refuses first (stallclass.go)
+		}
+	}
+	toss := uint8(s.rng.IntN(ns))
+	for p := uint8(0); p < uint8(ns); p++ {
+		// gorge's genesis deal order: the planar deck's shuffle, then the
+		// commander leaves the library, then the library shuffle and hand.
+		s.shufflePlanar(p)
+		s.revealPlaneTop(p)
+		if s.cfg&cfgCommander != 0 || cfg.SeatCommanders {
+			s.cmdGenesis(p, cfg.Commanders[p])
+		}
+		s.shuffleLib(p)
+		for j := 0; j < openingHand; j++ {
+			s.draw(p)
+		}
+		if s.over {
+			return
+		}
+	}
+	if st != nil {
+		s.applyStart(decks, st)
+	}
+	s.startPl = toss
+	// the active player is gorge's zero value until the first turn begins
+	// (the mulligan round and the opening-hand Leyline asks come first)
+	s.active = 0
+	if s.mullMax > 0 {
+		s.mullOrder = mullOrderFrom(toss, uint8(ns))
+		s.mullCur = 0
+		s.ctl = ctlMullDeclare
+		return
+	}
+	s.g.exBase = toss // the first turn is a normal one: the rotation resumes after it
+	s.beginTurn(toss)
+}
+
+// initCore sets up a blank kernel and clears all state owned by the previous game.
+func (s *State) initCore(tbl *Table, n uint8, seed uint64, cfg Config) {
 	clear(s.perms[:s.permHi])
 	s.tyCacheReset() // static_typecache.go
 	s.stateCore = stateCore{}
@@ -113,70 +182,6 @@ func (s *State) InitNStart(tbl *Table, decks [MaxSeats][]CardID, n uint8, seed u
 	s.rng = newRNG(seed)
 	s.rng.rec = cfg.RecordChance
 	s.g.nseat = n
-	ns := int(s.nSeats())
-	for p := 0; p < ns; p++ {
-		if len(decks[p]) > MaxDeck {
-			panic("kernel: deck larger than MaxDeck")
-		}
-		s.pl[p].life = int16(s.startingLife())
-		s.pl[p].cmd = NoObj
-	}
-	for p := 0; p < ns; p++ {
-		for _, c := range decks[p] {
-			if int(s.nobj) >= MaxObj {
-				panic("kernel: decks larger than MaxObj") // a pod of full Commander decks, past the four-seat build's objects
-			}
-			o := s.nobj
-			s.nobj++
-			s.objs[o] = object{card: c, chosen: 255, zone: kop.ZoneLibrary, slot: NoSlot, acts: uint8(p) << objOwnerShift}
-			s.mintBirth(o)
-			s.touch(o)
-			s.pl[p].libBottom(o)
-		}
-		// The seat's planar deck follows its library in object order, as
-		// gorge's genesis deal numbers it (deck, sideboard, plane, then the
-		// next seat). The projection compares object ids, so the order is
-		// load-bearing.
-		s.initPlanarSeat(uint8(p), &cfg)
-	}
-	s.initSideboards(&cfg)
-	if s.g.on {
-		if why := s.initStallDecks(s.k()); why != StallNone && !PlayPastInitStall {
-			s.stall(why) // loud; a built matchup refuses first (stallclass.go)
-		}
-	}
-	toss := uint8(s.rng.IntN(ns))
-	for p := uint8(0); p < uint8(ns); p++ {
-		// gorge's genesis deal order: the planar deck's shuffle, then the
-		// commander leaves the library, then the library shuffle and hand.
-		s.shufflePlanar(p)
-		s.revealPlaneTop(p)
-		if s.cfg&cfgCommander != 0 || cfg.SeatCommanders {
-			s.cmdGenesis(p, cfg.Commanders[p])
-		}
-		s.shuffleLib(p)
-		for j := 0; j < openingHand; j++ {
-			s.draw(p)
-		}
-		if s.over {
-			return
-		}
-	}
-	if st != nil {
-		s.applyStart(decks, st)
-	}
-	s.startPl = toss
-	// the active player is gorge's zero value until the first turn begins
-	// (the mulligan round and the opening-hand Leyline asks come first)
-	s.active = 0
-	if s.mullMax > 0 {
-		s.mullOrder = mullOrderFrom(toss, uint8(ns))
-		s.mullCur = 0
-		s.ctl = ctlMullDeclare
-		return
-	}
-	s.g.exBase = toss // the first turn is a normal one: the rotation resumes after it
-	s.beginTurn(toss)
 }
 
 // Terminal reports whether the game is over and the winner (-1 = draw).

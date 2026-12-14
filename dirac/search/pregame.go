@@ -45,7 +45,9 @@ func (sr *Searcher) DealUnseen(s *dirac.State, seat uint8, a, b uint64) {
 			for _, c := range seen {
 				mask |= CardColours(s.Table(), c)
 			}
-			sr.Belief.deal(&r, seen, mask, n, pool)
+			if _, over := sr.Belief.deal(&r, seen, mask, n, pool, sr.Opts.UnbiasedDeal); over {
+				sr.St.DealOverflow++
+			}
 		} else {
 			slices.Sort(pool)
 		}

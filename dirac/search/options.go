@@ -105,6 +105,11 @@ type Options struct {
 	// hidden cards from a list drawn from Searcher.Belief (an open list --
 	// the opponent's real hidden cards re-dealt -- when Belief is nil).
 	ClosedList bool
+	// UnbiasedDeal (exp 134): when a closed-list deal leaves more candidate
+	// cards than hidden slots (a revealed card the drawn list lacks), keep a
+	// uniform random subset of them instead of the lowest card IDs. False:
+	// the original dealer, bit-identical; with no overflow the two agree.
+	UnbiasedDeal bool
 	// InstWin != InstWinOff (instwin.go) restricts the seat's
 	// own-turn instant-speed casts to a combat / response window.
 	InstWin uint8

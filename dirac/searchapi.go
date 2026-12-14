@@ -218,6 +218,24 @@ func (s *State) SeenCards(p, seat uint8, out []CardID) int {
 	return n
 }
 
+// OwnedCards writes every card player p owns in s (not tokens; any zone, hidden ones included, each object's own
+// card rather than what it copies) into out and returns how many. In the real game it is p's deck; in a search world
+// it is the deck the world's deal implies for p (its seen cards plus what the deal gave its hand and library).
+func (s *State) OwnedCards(p uint8, out []CardID) int {
+	n := 0
+	for o := 0; o < int(s.nobj); o++ {
+		ob := &s.objs[o]
+		if ob.owner() != p || ob.of&ofToken != 0 || ob.zone == kop.ZoneNone {
+			continue
+		}
+		if n < len(out) {
+			out[n] = ob.card
+			n++
+		}
+	}
+	return n
+}
+
 // DealHidden deals pool (len = p's hand + library size) to player p's
 // hidden objects as gorge redealPlayer does: shuffle, the first hand-size
 // cards to the hand, the rest shuffled again into the library.

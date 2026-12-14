@@ -290,3 +290,17 @@ func contains(haystack []string, needle string) bool {
 	}
 	return false
 }
+
+// TestBotPolicyDefaultNeedsOnlyTheServedFormats: a constructed-only default
+// passes on a server that tables constructed only (the a-line arena's crowned
+// bot), and is still refused when the server also tables commander.
+func TestBotPolicyDefaultNeedsOnlyTheServedFormats(t *testing.T) {
+	offered := "bot," + formatSpyPolicy
+	if _, _, err := validateBotPolicyFlags(formatSpyPolicy, offered, host.FormatConstructed); err != nil {
+		t.Fatalf("constructed-only server: %v", err)
+	}
+	_, _, err := validateBotPolicyFlags(formatSpyPolicy, offered, host.FormatConstructed, host.FormatCommander)
+	if err == nil || !strings.Contains(err.Error(), "does not support the commander format") {
+		t.Fatalf("commander server: err = %v, want the commander refusal", err)
+	}
+}

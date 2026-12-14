@@ -32,6 +32,7 @@ type Stats struct {
 	WorldRoots                      int // worlds whose root decision differed from the root's (worldRoot)
 	NoOps                           int // edges pruned as no-ops (an answer that undid itself)
 	MarkedDealt                     int // cards Belief.Marked flags dealt into worlds
+	DealOverflow                    int // closed-list deals with more candidate cards than hidden slots (exp 134)
 	// PriorFallbacks counts points whose network ranking
 	// Options.PriorRankMaxOptions skipped (azmcts counts its other
 	// fallbacks here too; dirac has none).
@@ -834,7 +835,9 @@ func (sr *Searcher) redeal(s *dirac.State, a, b uint64) {
 		for _, c := range seen {
 			mask |= CardColours(s.Table(), c)
 		}
-		sr.Belief.deal(&r, seen, mask, n, pool)
+		if _, over := sr.Belief.deal(&r, seen, mask, n, pool, sr.Opts.UnbiasedDeal); over {
+			sr.St.DealOverflow++
+		}
 		sr.St.MarkedDealt += sr.Belief.marked(pool)
 		if revealed {
 			r.ShuffleCards(pool)

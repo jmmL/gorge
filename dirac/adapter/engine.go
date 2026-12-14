@@ -306,6 +306,9 @@ func (e *Engine) New(c game.Config) (game.Game, error) {
 // Intent.Rest its kernel meaning.
 func (e *Engine) config(c game.Config) dirac.Config {
 	cfg := dirac.LockstepConfig(e.surface)
+	if e.surface == dirac.SurfacePlay {
+		cfg = dirac.PlayConfig() // the play surface's own settings (lockstepconfig.go PlayConfig)
+	}
 	cfg.NoElide = true
 	cfg.Mulligans = uint8(c.Mulligans)
 	cfg.ArrangeRestOrder = true
