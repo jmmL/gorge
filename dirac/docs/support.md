@@ -19,6 +19,7 @@ A card is **supported** when kgen lowers it, it is not refused by name, and it h
 | FRA | 269 | 255 | 0 | 5 | 250 | 250 | 1 | 1 | 269 | 255 | 250 |
 | HOB | 172 | 164 | 0 | 4 | 160 | 160 | 1 | 1 | 172 | 164 | 160 |
 | LCI | 290 | 266 | 0 | 3 | 263 | 263 | 2 | 2 | 290 | 266 | 263 |
+| MH3 | 308 | 253 | 3 | 20 | 230 | 230 | 1 | 1 | 308 | 253 | 230 |
 | MKM | 279 | 261 | 0 | 12 | 249 | 249 | 1 | 1 | 279 | 261 | 249 |
 | MSH | 276 | 253 | 0 | 4 | 249 | 249 | 1 | 1 | 276 | 253 | 249 |
 | OTJ | 276 | 258 | 0 | 5 | 253 | 253 | 1 | 1 | 276 | 258 | 253 |
@@ -32,7 +33,6 @@ A card is **supported** when kgen lowers it, it is not refused by name, and it h
 | WOE | 281 | 269 | 0 | 4 | 265 | 265 | 1 | 1 | 281 | 269 | 265 |
 | MBC | 2214 | 2060 | 5 | 38 | 2017 | 2016 | 8 | 8 | 2213 | 2059 | 2017 |
 | CMM | 737 | 650 | 6 | 38 | 606 | 606 | 9 | 9 | 737 | 650 | 606 |
-| MH3 | 308 | 253 | 3 | 20 | 230 | 230 | 1 | 1 | 308 | 253 | 230 |
 | MH2 | 309 | 275 | 2 | 15 | 258 | 258 | 1 | 1 | 309 | 275 | 258 |
 | CM2 | 279 | 247 | 1 | 5 | 241 | 241 | 10 | 10 | 279 | 247 | 241 |
 | hosted-cmdr | 1234 | 1223 | 21 | 124 | 1078 | 1078 | 33 | 33 | 1233 | 1222 | 1078 |
@@ -42,7 +42,7 @@ The `4-seat` column is a ceiling; `4-seat pod-evidenced` is its proven subset, t
 
 `in-scope` counts the cards `dirac/support/scope/out-of-scope.txt` (1751 lines, written by `scripts/dirac-scope-list.py` from the public carddb) does not name: it leaves out digital-only and Alchemy-rebalanced cards, paper cards that are not Commander-legal (a banned card stays in), non-tournament types and mechanics, and Mutate and Splice cards deferred until 2027-01-15, and the two columns after it count the lowered and supported cards among them.
 
-`ALL` is the whole corpus; `MBC` is the Mystery Booster Commander draft pool, every name its packs deal that gorge supports; `CMM`, `MH3`, `MH2` and `CM2` are Commander Masters, Modern Horizons 3 and 2 and Commander Anthology Volume II, from gorge-compliance's XMage manifests; `hosted-cmdr` is the union of every card of gorged's hosted Commander decks (`testkit/testutil/decks`, format commander), so each deck is judged in one set; the rest are the Standard sets. `4-seat` counts the supported cards whose lowering holds at any seat count: a card whose lowering reads the one opponent of a two-player game (`kop.CardDef.TwoSeat`) is refused in a game of three or more seats (`StallTwoSeat`). It is a ceiling, not evidence. `pod-evidenced` counts those cards whose evidence row carries a seats field of three or more — a clean pod game, which `kfuzz -evidence -seats 4` writes and `scripts/dirac-first-refusals.py evidence --pools pod-*` copies into `dirac/support/evidence` (`Name\t<seats>`; readers take the name and ignore trailing columns). A four-seat row evidences its card (OD-4 stage 2, `oracle.EvidencePodMinPlays` = 1): a Commander-only key such as Command Tower's colour-identity mana is used there and credited as any own key is, while a three-seat row stays in this column only. The `4-seat` column's pod requirement is report only until pod coverage is large enough to gate it; read `pod-evidenced` beside it.
+`ALL` is the whole corpus; `MBC` is the Mystery Booster Commander draft pool, every name its packs deal that gorge supports; `CMM`, `MH2` and `CM2` are Commander Masters, Modern Horizons 2 and Commander Anthology Volume II, from gorge-compliance's XMage manifests; `hosted-cmdr` is the union of every card of gorged's hosted Commander decks (`testkit/testutil/decks`, format commander), so each deck is judged in one set; the rest are the lists of `dirac/cardset/standard.txt`: the Standard sets, TRC, and MH3 (Modern Horizons 3, played for evidence as `std-mh3`). `4-seat` counts the supported cards whose lowering holds at any seat count: a card whose lowering reads the one opponent of a two-player game (`kop.CardDef.TwoSeat`) is refused in a game of three or more seats (`StallTwoSeat`). It is a ceiling, not evidence. `pod-evidenced` counts those cards whose evidence row carries a seats field of three or more — a clean pod game, which `kfuzz -evidence -seats 4` writes and `scripts/dirac-first-refusals.py evidence --pools pod-*` copies into `dirac/support/evidence` (`Name\t<seats>`; readers take the name and ignore trailing columns). A four-seat row evidences its card (OD-4 stage 2, `oracle.EvidencePodMinPlays` = 1): a Commander-only key such as Command Tower's colour-identity mana is used there and credited as any own key is, while a three-seat row stays in this column only. The `4-seat` column's pod requirement is report only until pod coverage is large enough to gate it; read `pod-evidenced` beside it.
 
 ## What supported covers
 

@@ -27,6 +27,18 @@
   .prompt-dock:empty {
     display: none;
   }
-  .prompt-dock.bottom { flex: 0 0 auto; max-height: 45%; overflow: auto; border-top: 1px solid var(--edge-inst); }
+  /* The slot never scrolls itself: it caps the dock's height and the dock
+     (a flex item allowed to shrink) scrolls its own body, so the dock's
+     footer (Confirm, No blocks) can stay pinned in view. */
+  .prompt-dock {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 66%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .prompt-dock > :global(*) { flex: 0 1 auto; min-height: 0; max-height: none; }
+  .prompt-dock.bottom { max-height: 60%; border-top: 1px solid var(--edge-inst); }
   .prompt-dock.bottom.clear-feedback { margin-bottom: var(--feedback-clear, 0px); }
 </style>

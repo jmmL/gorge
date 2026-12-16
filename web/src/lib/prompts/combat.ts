@@ -141,3 +141,106 @@ export function unblockedDamage(d: Decision, view: View, picked: readonly number
 export function damageText(x: { damage: number; life: number } | null): string | null {
   return x === null ? null : `you'd take ${x.damage} (${x.life} → ${x.life - x.damage})`;
 }
+
+/**
+ * BOARD BLOCKING: click an attacker, then the creature that blocks it (or the
+ * other way round). blockClick is the pure decision for one board click
+ * during a blockers decision; the table owns the armed state and posts the
+ * picks through the seat's ordinary click path, so the server still
+ * validates every declaration.
+ */
+export type BlockClick =
+  | { kind: 'arm-attacker'; id: number }
+  | { kind: 'arm-blocker'; id: number }
+  | { kind: 'toggle'; index: number; keep: 'attacker' | 'none' }
+  | { kind: 'disarm' }
+  | null;
+
+export function blockClick(
+  d: Decision,
+  picked: readonly number[],
+  armed: { attacker: number | null; blocker: number | null },
+  clicked: number,
+): BlockClick {
+  if (d.kind !== 'blockers') return null;
+  const blocks = d.options.filter((o) => o.kind === 'block' && o.obj !== undefined && o.attacker !== undefined);
+  const attackers = new Set(blocks.map((o) => o.attacker!));
+  const mine = blocks.filter((o) => o.obj === clicked);
+  if (attackers.has(clicked) && mine.length === 0) {
+    if (armed.blocker !== null) {
+      const o = blocks.find((b) => b.obj === armed.blocker && b.attacker === clicked);
+      if (o) return { kind: 'toggle', index: o.index, keep: 'none' };
+    }
+    return armed.attacker === clicked ? { kind: 'disarm' } : { kind: 'arm-attacker', id: clicked };
+  }
+  if (mine.length === 0) return null;
+  if (armed.attacker !== null) {
+    const o = mine.find((b) => b.attacker === armed.attacker);
+    if (o) return { kind: 'toggle', index: o.index, keep: 'none' };
+  }
+  const already = mine.find((o) => picked.includes(o.index));
+  if (already) return { kind: 'toggle', index: already.index, keep: 'none' };
+  if (mine.length === 1) return { kind: 'toggle', index: mine[0].index, keep: 'none' };
+  return armed.blocker === clicked ? { kind: 'disarm' } : { kind: 'arm-blocker', id: clicked };
+}
+
+/** attackClick is a board click during an attackers decision: a creature with one way to attack toggles it; a creature already picked is taken back. Null leaves the click to the tile's own picker (several defenders). */
+export function attackClick(d: Decision, picked: readonly number[], clicked: number): number | null {
+  if (d.kind !== 'attackers') return null;
+  const mine = d.options.filter((o) => o.kind === 'attacker' && o.obj === clicked);
+  const already = mine.find((o) => picked.includes(o.index));
+  if (already) return already.index;
+  return mine.length === 1 ? mine[0].index : null;
+}
+
+/** One board tile's combat badge: the attacker's letter, worn by the attacker and by every creature picked to block it. */
+export interface CombatTag {
+  letter: string;
+  role: 'attacker' | 'blocker';
+  armed: boolean;
+}
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/** combatTags letters each attacker facing the viewer (by id) and tags the picked blockers with their attacker's letter. */
+export function combatTags(
+  d: Decision,
+  view: View,
+  picked: readonly number[],
+  armed: { attacker: number | null; blocker: number | null },
+): Map<number, CombatTag> {
+  const out = new Map<number, CombatTag>();
+  if (d.kind !== 'blockers') return out;
+  const letterOf = new Map<number, string>();
+  attackersFacing(d, view).forEach((a, i) => {
+    const letter = LETTERS[i % LETTERS.length];
+    letterOf.set(a.id, letter);
+    out.set(a.id, { letter, role: 'attacker', armed: armed.attacker === a.id });
+  });
+  for (const o of pickedOptions(d, picked)) {
+    if (o.kind !== 'block' || o.obj === undefined || o.attacker === undefined) continue;
+    const letter = letterOf.get(o.attacker) ?? '?';
+    const had = out.get(o.obj);
+    out.set(o.obj, { letter: had && had.role === 'blocker' ? `${had.letter}${letter}` : letter, role: 'blocker', armed: armed.blocker === o.obj });
+  }
+  if (armed.blocker !== null && !out.has(armed.blocker)) out.set(armed.blocker, { letter: '?', role: 'blocker', armed: true });
+  return out;
+}
+
+/** attackerLetter is the letter combatTags gives an attacker, for the dock summary. */
+export function attackerLetters(d: Decision, view: View): Map<number, string> {
+  const out = new Map<number, string>();
+  attackersFacing(d, view).forEach((a, i) => out.set(a.id, LETTERS[i % LETTERS.length]));
+  return out;
+}
+
+/** pickedCombatArrows are the not-yet-confirmed declarations as board arrows: attacker → defender, blocker → attacker. */
+export function pickedCombatPairs(d: Decision, picked: readonly number[]): { attacks: { obj: number; seat: number; battle?: number }[]; blocks: { from: number; to: number }[] } {
+  const attacks: { obj: number; seat: number; battle?: number }[] = [];
+  const blocks: { from: number; to: number }[] = [];
+  for (const o of pickedOptions(d, picked)) {
+    if (o.kind === 'attacker' && o.obj !== undefined) attacks.push({ obj: o.obj, seat: o.player, ...(o.battle ? { battle: o.battle } : {}) });
+    if (o.kind === 'block' && o.obj !== undefined && o.attacker !== undefined) blocks.push({ from: o.obj, to: o.attacker });
+  }
+  return { attacks, blocks };
+}

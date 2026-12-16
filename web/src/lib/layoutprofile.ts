@@ -75,7 +75,7 @@ export const HAND_MIN = 0.3;
 export const HAND_MAX = 1;
 export const HAND_SCALE_MIN = 0.6;
 export const HAND_SCALE_MAX = 1.6;
-export const HAND_SCALE_DEFAULT = 1;
+export const HAND_SCALE_DEFAULT = 1.2;
 export const MAX_ROWS = 3;
 
 export interface Region {
@@ -176,7 +176,7 @@ const PRESET_SHAPES: Record<PresetId, PresetShape> = {
  * double-click reset): the split of the preset built for that many seats.
  */
 export function defaultRailWidth(_seats = 2): number {
-  return 0.21;
+  return 0.19;
 }
 
 export function defaultPartnerWidth(): number {
@@ -192,7 +192,9 @@ export function defaultSplit(seats: number): number {
 
 /**
  * defaultProfile is the shipped layout: the Duel preset with the default cards, hand and panels.
- * Prompts default to the lower slot of the rail ('dock-bottom'; 'dock' is the rail's top).
+ * The side rail is hidden by default (a drawer behind edge tabs) so the board gets the full width;
+ * the stack then floats on the board while in use, prompts sit near the table, and combat uses the
+ * bar beside the action button.
  */
 export function defaultProfile(): LayoutProfile {
   return withPreset(
@@ -201,8 +203,8 @@ export function defaultProfile(): LayoutProfile {
       table: { ...PRESET_SHAPES.duel.table },
       regions: cloneRegions(PRESET_SHAPES.duel.regions),
       cards: { stacking: true, overflow: 'overlap', artBelow: 58, outlines: false },
-      hand: { visible: 0.72, scale: HAND_SCALE_DEFAULT, raise: true },
-      panels: { rail: 'right', railWidth: defaultRailWidth(), partner: 'opposite', partnerWidth: defaultPartnerWidth(), log: 'remember', prompt: { placement: 'dock-bottom', x: 0.6, y: 0.12 } },
+      hand: { visible: 0.6, scale: HAND_SCALE_DEFAULT, raise: true },
+      panels: { rail: 'hidden', railWidth: defaultRailWidth(), partner: 'opposite', partnerWidth: defaultPartnerWidth(), log: 'remember', prompt: { placement: 'table', x: 0.6, y: 0.12 } },
     },
     'duel',
   );

@@ -85,6 +85,18 @@ func (s *State) ctxEntry(e *stackEntry) evalCtx {
 // resolving (cold.mkObj by object) or the permanent its spell became (cold.mk
 // by slot, written as it entered). A permanent that changed zones reads 0, as
 // gorge's Object.TimesKicked resets.
+// trigSpellKicked: a triggered ability whose source is a spell on the stack
+// reads Count$Kicked off that spell (gorge evaluates the count on the
+// source object, the kicked spell): Depth Defiler's "when you cast this
+// spell ... if it was kicked, choose both instead" (MH3; exp 179).
+func (s *State) trigSpellKicked(k *prep, e *stackEntry, ctx evalCtx) bool {
+	if e == nil || e.kind != seTrigger || ctx.src == NoObj || s.objs[ctx.src].zone != kop.ZoneStack {
+		return false
+	}
+	sp := s.spellEntryOf(ctx.src)
+	return sp != nil && sp.flags&sfKicked != 0 && !optCostUnpaid(k, sp)
+}
+
 func (s *State) timesKicked(ctx evalCtx) int {
 	// the two-alternative "and/or" Kicker's count (CR 702.33b; kw_kickalt.go):
 	// the paid alternatives, the popcount of the kickAlt byte the cast stored,
@@ -486,7 +498,7 @@ func (s *State) expr(k *prep, i int16, ctx evalCtx) int {
 			v = s.timesKicked(ctx)
 		} else if x.N == 2 {
 			v = s.paidCount(ctx) // Count$SquadPaid / ReplicatePaid / Conspired (cost_paidcount.go)
-		} else if e != nil && e.flags&sfKicked != 0 && !optCostUnpaid(k, e) {
+		} else if e != nil && e.flags&sfKicked != 0 && !optCostUnpaid(k, e) || s.trigSpellKicked(k, e, ctx) {
 			v = s.evalV(k, x.Sub[0], ctx)
 		} else {
 			v = s.evalV(k, x.Sub[1], ctx)

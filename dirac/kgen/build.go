@@ -970,6 +970,14 @@ func (cb *cardBuilder) record() error {
 	if err := cb.recordOffering(); err != nil {
 		return err
 	}
+	if c.Emerge != nil {
+		// CR 702.119a: no KwMask bit is free, so the emerge marker is its own
+		// field (dirac/kw_emerge.go)
+		d.HasEmerge = true
+		if d.EmergeCost, err = manaCostOf(*c.Emerge); err != nil {
+			return err
+		}
+	}
 	if c.FbBeholdN != 0 {
 		// the flashback cost's behold part (kernel act_behold.go): the
 		// card's behold fields, which no other behold cost may share

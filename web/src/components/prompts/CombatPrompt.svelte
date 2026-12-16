@@ -5,6 +5,8 @@
     attackLines, attackOptionText, blockLines, blockOptionText, damageText, noAttackAllowed, noBlocksAllowed, unblockedDamage,
   } from '../../lib/prompts/combat';
   import { botPick } from '../../lib/botpick.svelte';
+  import { combatBoard } from '../../lib/combatboard.svelte';
+  import { attackerLetters } from '../../lib/prompts/combat';
   import { declines } from '../../lib/pairedbot';
   import ListPrompt from './ListPrompt.svelte';
   import type { FooterButton } from './PromptFooter.svelte';
@@ -22,6 +24,11 @@
   let { decision, view, logic }: { decision: Decision; view: View; logic: SeatPanelState } = $props();
 
   const attackers = $derived(decision.kind === 'attackers');
+  const letters = $derived(attackers ? new Map<number, string>() : attackerLetters(decision, view));
+  function armAttacker(id: number): void {
+    combatBoard.blocker = null;
+    combatBoard.attacker = combatBoard.attacker === id ? null : id;
+  }
   const lines = $derived(attackers ? attackLines(decision, view, logic.picked) : []);
   const blocks = $derived(attackers ? [] : blockLines(decision, view, logic.picked));
   const damage = $derived(attackers ? null : damageText(unblockedDamage(decision, view, logic.picked)));
@@ -51,8 +58,15 @@
   rowText={(o) => (attackers ? attackOptionText(decision, view, o) : blockOptionText(decision, view, o))}
   extraButtons={extra}
   {status}
+  collapseRowsAbove={4}
+  rowsLabel={attackers ? 'attack choices' : 'block pairings'}
 >
   <div class="summary" data-combat-summary>
+    {#if !attackers && combatBoard.attacker !== null}
+      <p class="how" data-combat-how>Now click your creature to block attacker {letters.get(combatBoard.attacker) ?? ''}.</p>
+    {:else if !attackers && combatBoard.blocker !== null}
+      <p class="how" data-combat-how>Now click the attacker it should block.</p>
+    {/if}
     {#if attackers}
       {#if lines.length === 0}
         <p class="none">Nothing is attacking yet.</p>
@@ -61,10 +75,13 @@
       {/if}
     {:else}
       {#each blocks as b (b.attacker)}
-        <div class="block" class:blocked={b.blocked} data-block-line={b.attacker}>
-          <p class="head">{b.head}</p>
-          <p class="detail">{b.blocked ? b.detail : damage ? `Unblocked — ${damage}` : b.detail}</p>
-        </div>
+        <button type="button" class="block" class:blocked={b.blocked} class:armed={combatBoard.attacker === b.attacker} data-block-line={b.attacker} onclick={() => armAttacker(b.attacker)} title="Select this attacker, then click your blocker">
+          <span class="letter">{letters.get(b.attacker) ?? ''}</span>
+          <span class="text">
+            <span class="head">{b.head}</span>
+            <span class="detail">{b.blocked ? b.detail : 'Unblocked'}</span>
+          </span>
+        </button>
       {/each}
     {/if}
   </div>
@@ -76,13 +93,37 @@
   .none { font-size: var(--t-12); color: var(--ink-faint); }
   .line { font-size: var(--t-12); color: var(--ink); }
   .line.attack::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ember, #e0533f); margin-right: 0.45rem; vertical-align: 1px; }
+  .how { font-size: var(--t-12); color: var(--gilt, #d4ad62); }
   .block {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
     padding: 0.45rem 0.6rem;
     border-radius: 8px;
     border: 1px solid color-mix(in srgb, var(--ember, #e0533f) 45%, var(--edge-inst));
     background: var(--instrument-raised);
   }
-  .block.blocked { border-color: var(--edge-inst); }
+  .block.blocked { border-color: #5b9bff; }
+  .block.armed { border-color: var(--gilt, #d4ad62); box-shadow: 0 0 0 2px var(--gilt, #d4ad62); }
+  .letter {
+    flex: none;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--danger);
+    color: #fff;
+    font: 700 var(--t-14) var(--font-ui);
+  }
+  .text { display: grid; min-width: 0; }
   .head { font: 500 var(--t-12) var(--font-ui); color: var(--ink); }
   .detail { font-size: var(--t-11); color: var(--ink-dim); }
+  .block.blocked .detail { color: #8fb8ff; }
 </style>

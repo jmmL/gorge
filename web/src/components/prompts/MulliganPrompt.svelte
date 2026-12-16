@@ -29,6 +29,40 @@
   const digits = $derived(digitMap(renderedOrder(decision, { filter: '' })));
   const bottomCount = $derived(decision.min);
 
+  // The opening hand is the whole screen's business for this one moment, so
+  // the cards are sized to be read, not to match the board: one row when each
+  // card can be at least MIN_ONE_ROW wide, otherwise two rows (4 + 3), and
+  // never taller than the window leaves room for.
+  const GAP = 8;
+  const PAD = 12;
+  const MIN_ONE_ROW = 150;
+  const MAX_W = 240;
+  const RATIO = 1.4;
+  let handW = $state(0);
+  // The layout viewport's height (clientHeight, not innerHeight, which device
+  // emulation and mobile zoom can report differently).
+  const viewportH = (): number => (typeof document === 'undefined' ? 800 : document.documentElement.clientHeight);
+  let winH = $state(viewportH());
+  function layout(n: number): { cols: number; w: number } {
+    const count = Math.max(1, n);
+    if (handW <= 0) return { cols: count, w: 104 };
+    const width = (cols: number): number => (handW - 2 * PAD - (cols - 1) * GAP) / cols;
+    // Room left for the card rows: the window less the board's top lane,
+    // the panel title, the buttons and the paddings.
+    const byH = (rows: number): number => ((winH - 330) / rows - GAP) / RATIO;
+    const fit = (cols: number): number => Math.min(MAX_W, width(cols), byH(Math.ceil(count / cols)));
+    // One row when the cards are readable that way; otherwise the column
+    // count that makes the cards biggest (4 + 3 on a laptop, 2 a row on a phone).
+    let cols = count;
+    if (fit(count) < MIN_ONE_ROW) {
+      for (let c = count - 1; c >= 1; c--) if (fit(c) > fit(cols)) cols = c;
+    }
+    return { cols, w: Math.floor(Math.max(60, fit(cols))) };
+  }
+  const keepN = $derived((mine?.hand ?? []).length);
+  const keepLayout = $derived(layout(keepN));
+  const bottomLayout = $derived(layout(mull?.phase === 'bottom' ? mull.cards.length : 0));
+
   // The engine labels these "keep" and "mulligan"; a button says what
   // pressing it does, with the server's label as the fallback.
   const CHOICE_LABEL: Record<string, string> = { keep: 'Keep this hand', mulligan: 'Mulligan' };
@@ -62,9 +96,13 @@
   });
 </script>
 
+<svelte:window onresize={() => (winH = viewportH())} />
+
 {#if mull !== null && mull.phase === 'keep'}
-  <div class="hand" data-opening-hand data-card-count={(mine?.hand ?? []).length} style={`--n:${Math.max(1, (mine?.hand ?? []).length)}`} aria-label="Your opening hand">
-    {#each mine?.hand ?? [] as c (c.id)}<CardTile card={c} />{/each}
+  <div class="hand" bind:clientWidth={handW} data-opening-hand data-card-count={keepN} style={`--cols:${keepLayout.cols};--card-w:${keepLayout.w}px`} aria-label="Your opening hand">
+    <div class="cards" style:width={`${keepLayout.cols * keepLayout.w + (keepLayout.cols - 1) * GAP}px`}>
+      {#each mine?.hand ?? [] as c (c.id)}<CardTile card={c} />{/each}
+    </div>
   </div>
   <div class="choices" data-options>
     {#each mull.choices as opt (opt.index)}
@@ -76,16 +114,22 @@
     {/each}
   </div>
 {:else if mull !== null && mull.phase === 'bottom'}
-  <div class="hand picking" data-opening-hand data-card-count={mull.cards.length} style={`--n:${Math.max(1, mull.cards.length)}`} data-options aria-label="Choose cards to put on the bottom">
+  <p class="hint" data-bottom-hint>
+    Choose {bottomCount} {bottomCount === 1 ? 'card' : 'cards'} to put on the bottom of your library
+    <span class="count">({logic.picked.length} of {bottomCount})</span>
+  </p>
+  <div class="hand picking" bind:clientWidth={handW} data-opening-hand data-card-count={mull.cards.length} style={`--cols:${bottomLayout.cols};--card-w:${bottomLayout.w}px`} data-options aria-label="Choose cards to put on the bottom">
+    <div class="cards" style:width={`${bottomLayout.cols * bottomLayout.w + (bottomLayout.cols - 1) * GAP}px`}>
     {#each mull.cards as opt (opt.index)}
       {@const card = cardFor(opt)}
       {@const at = logic.picked.indexOf(opt.index)}
       <button class="pick" class:picked={at >= 0} type="button" data-option={opt.index} aria-pressed={at >= 0} aria-label={card ? card.name : opt.label} use:pointerRelease onclick={() => logic.toggle(opt.index)} disabled={logic.busy}>
         {#if card}<CardImage {card} />{:else}<span class="fallback">{opt.label}</span>{/if}
         <span class="key"><Digit n={digits.get(opt.index)} on={at >= 0} /></span>
-        {#if at >= 0}<span class="order">{at + 1}</span>{/if}
+        {#if at >= 0}<span class="order">Bottom{bottomCount > 1 ? ` ${at + 1}` : ''}</span>{/if}
       </button>
     {/each}
+    </div>
   </div>
   <div class="choices">
     <button class="choice keep" type="button" data-submit use:pointerRelease onclick={() => logic.submit()} disabled={!logic.canSubmit || logic.busy}>
@@ -95,25 +139,28 @@
 {/if}
 
 <style>
-  /* The opening hand is one row by contract, from seven cards down to zero:
-     the row divides its own width by the card count and hands the answer to
-     CardTile as --card-w, capped at the shared gameplay size. Nothing wraps
-     and nothing scrolls sideways. */
+  /* The opening hand is sized in the script (one row, or 4 + 3 when one row
+     would make the cards too small to read). The row box is exactly --cols
+     cards wide, so wrapping centres the short second row under the first. */
   .hand {
     display: flex;
-    flex-wrap: nowrap;
     justify-content: center;
-    align-items: flex-start;
-    gap: var(--sp-2);
-    padding: var(--sp-3);
+    padding: 12px;
     width: 100%;
     overflow: hidden;
     min-height: 0;
     container-type: inline-size;
-    --card-w: min(var(--play-card-w), calc((100cqw - (var(--n) - 1) * var(--sp-2)) / var(--n)));
   }
-  .hand > :global(.tile-wrap),
-  .hand > .pick {
+  .cards {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 8px;
+    flex: none;
+  }
+  .cards > :global(.tile-wrap),
+  .cards > .pick {
     flex: none;
     overflow: visible;
   }
@@ -156,6 +203,15 @@
     line-height: 1.35;
     color: var(--ink-inst);
   }
+  .hint {
+    margin: 0;
+    padding: var(--sp-3) var(--sp-3) 0;
+    width: 100%;
+    text-align: center;
+    font: 600 var(--t-14) var(--font-ui);
+    color: var(--ink-inst);
+  }
+  .hint .count { color: var(--ink-dim); font-weight: 400; }
   .choices {
     display: flex;
     justify-content: center;

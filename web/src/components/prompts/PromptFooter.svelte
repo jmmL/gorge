@@ -36,7 +36,14 @@
 {/if}
 
 <style>
+  /* Pinned to the bottom of the scrolling dock, so the answer buttons are
+     always on screen however long the prompt is. */
   .foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: #171a20;
+    padding-bottom: var(--sp-2) !important;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

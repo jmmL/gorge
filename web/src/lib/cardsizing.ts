@@ -23,9 +23,22 @@ import { HAND_SCALE_DEFAULT, type Overflow } from './layoutprofile';
 /** card width : height */
 export const CARD_RATIO = 63 / 88;
 export const CARD_H_MIN = 28;
-export const CARD_H_MAX = 190;
+export const CARD_H_MAX = 260;
 /** the most a card may be covered by its neighbour before a row stops shrinking (the ~40% rule) */
 export const OVERLAP_CAP = 0.4;
+/**
+ * A row without creatures (lands, artifacts, enchantments) is drawn at this
+ * fraction of the creature row's size, so the creatures (the cards a player
+ * actually reads mid-game) get most of the seat's height. Lands stack by
+ * name, so the small row still reads at a glance.
+ */
+export const SECONDARY_ROW_SCALE = 0.45;
+
+/** rowScale is one row's size against the creature row: 1 for a row holding the creatures region, else SECONDARY_ROW_SCALE. */
+export function rowScale(keys: readonly string[]): number {
+  return keys.includes('creatures') ? 1 : SECONDARY_ROW_SCALE;
+}
+
 /** a hand card is this many row units tall */
 export const HAND_K = 1.1;
 /** the hand row never gets shorter than the seat box needs */
@@ -52,6 +65,8 @@ export interface SplitInput {
   hand: boolean;
   handVisible: number;
   handScale?: number;
+  /** extra px for the hand row (a phone puts the seat box and action button under the hand) */
+  handExtra?: number;
 }
 
 export interface SplitHeights {
@@ -72,7 +87,7 @@ export function splitHeights(i: SplitInput): SplitHeights {
   const handUnit = HAND_K * handScale;
   const unit = (rest - GAP * 2) / (i.ownRows + i.handVisible * handUnit);
   const handCardH = Math.max(60, unit * handUnit);
-  const handH = Math.min(rest, Math.max(HAND_ROW_MIN, Math.round(handCardH * i.handVisible)));
+  const handH = Math.min(rest, Math.max(HAND_ROW_MIN, Math.round(handCardH * i.handVisible)) + (i.handExtra ?? 0));
   return { oppH, ownH: rest - handH, handH, handCardH };
 }
 
@@ -87,6 +102,8 @@ export interface SeatBoxInput {
   rowsW: number;
   rowsH: number;
   rows: RegionDemand[][];
+  /** each row's size against the base card (rowScale); default all 1 */
+  scales?: number[];
   /** vertical room per row for overhanging pills (default ROW_PAD) */
   rowPad?: number;
   /** the smallest card height allowed (default CARD_H_MIN) */
@@ -96,8 +113,12 @@ export interface SeatBoxInput {
 /** seatCardHeight is one seat's card height from its rows box, capped by its fullest region. */
 export function seatCardHeight(i: SeatBoxInput): number {
   const n = Math.max(1, i.rows.length);
-  let h = (i.rowsH - (n - 1) * GAP) / n - (i.rowPad ?? ROW_PAD);
-  for (const row of i.rows) {
+  const scales = i.rows.map((_, k) => i.scales?.[k] ?? 1);
+  const sum = scales.reduce((s, x) => s + x, 0) || 1;
+  const pad = i.rowPad ?? ROW_PAD;
+  let h = (i.rowsH - (n - 1) * GAP - n * pad) / sum;
+  for (const [k, row] of i.rows.entries()) {
+    const sc = scales[k] || 1;
     const total = row.reduce((s, r) => s + r.weight, 0) || 1;
     const regionGaps = (row.length - 1) * GAP;
     for (const r of row) {
@@ -105,7 +126,7 @@ export function seatCardHeight(i: SeatBoxInput): number {
       const w = ((i.rowsW - regionGaps) * r.weight) / total;
       // The fullest region fits when each card but the last shows (1 - cap) of itself.
       const cw = w / (r.units * (1 - OVERLAP_CAP) + OVERLAP_CAP);
-      h = Math.min(h, cw / CARD_RATIO);
+      h = Math.min(h, cw / CARD_RATIO / sc);
     }
   }
   return Math.round(Math.min(CARD_H_MAX, Math.max(i.minH ?? CARD_H_MIN, h)));
@@ -150,6 +171,8 @@ export interface SeatPanelInput {
   /** a focus side strip: creatures only, no piles */
   strip: boolean;
   rows: RegionDemand[][];
+  /** each row's size against the base card (rowScale) */
+  scales?: number[];
   artBelow: number;
 }
 
@@ -173,8 +196,8 @@ export function seatSize(i: SeatPanelInput): SeatSize {
   const size = (pileW: number): SeatSize => {
     const rowsW = Math.max(0, i.panelW - pilesColumnWidth(pileW) - pad * 2);
     const cardH = i.strip
-      ? seatCardHeight({ rowsW, rowsH: bodyH, rows: i.rows, rowPad: STRIP_PAD, minH: STRIP_CARD_H_MIN })
-      : seatCardHeight({ rowsW, rowsH: bodyH, rows: i.rows });
+      ? seatCardHeight({ rowsW, rowsH: bodyH, rows: i.rows, scales: i.scales, rowPad: STRIP_PAD, minH: STRIP_CARD_H_MIN })
+      : seatCardHeight({ rowsW, rowsH: bodyH, rows: i.rows, scales: i.scales });
     const cardW = Math.round(cardH * CARD_RATIO);
     return { cardH, cardW, compact: cardW < i.artBelow, pileW, rowsW };
   };

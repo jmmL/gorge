@@ -4,7 +4,7 @@
   import type { CardOptions } from '../lib/cardoptions';
   import { arrangeTable, type SeatCell } from '../lib/tablearrange';
   import { regionRows, slotUnits, type BoardRow } from '../lib/boardregions';
-  import { GAP, seatSize, shareOpponentSize, splitHeights, STRIP_HEADER_H, STRIP_PAD, type RegionDemand, type SeatSize } from '../lib/cardsizing';
+  import { GAP, rowScale, SECONDARY_ROW_SCALE, seatSize, shareOpponentSize, splitHeights, STRIP_HEADER_H, STRIP_PAD, type RegionDemand, type SeatSize } from '../lib/cardsizing';
   import { actingSeat, visibleHand } from '../lib/board';
   import { passiveBandH, passiveFaceH, stripHand } from '../lib/passivehand';
   import { rowCount } from '../lib/layoutprofile';
@@ -73,6 +73,10 @@
   const W = $derived(w > 0 ? w : 1280);
   const H = $derived(h > 0 ? h : 760);
   const profile = $derived(layoutStore.profile);
+  // A phone-width board puts the seat box and action button under the hand
+  // (BoardStage), so the hand row gets that much more height.
+  const PHONE_W = 640;
+  const PHONE_HAND_EXTRA = 96;
 
   // Focus is per table and per session: which opponent matters changes every game.
   let focus = $state<number | null>(null);
@@ -83,10 +87,11 @@
     boardH: H,
     stripH,
     split: arr.opponents.length === 0 ? 0 : profile.table.split,
-    ownRows: rowCount(profile),
+    ownRows: 1 + (rowCount(profile) - 1) * SECONDARY_ROW_SCALE,
     hand: hand && !mulligan,
     handVisible: profile.hand.visible,
     handScale: profile.hand.scale,
+    handExtra: W > 0 && W <= PHONE_W ? PHONE_HAND_EXTRA : 0,
   }));
 
   // While the centre bar is dragged only the grid rows move (update only
@@ -95,10 +100,11 @@
     boardH: H,
     stripH,
     split: liveSplit,
-    ownRows: rowCount(profile),
+    ownRows: 1 + (rowCount(profile) - 1) * SECONDARY_ROW_SCALE,
     hand: hand && !mulligan,
     handVisible: profile.hand.visible,
     handScale: profile.hand.scale,
+    handExtra: W > 0 && W <= PHONE_W ? PHONE_HAND_EXTRA : 0,
   }));
 
   const OPP_GAP = 8;
@@ -113,6 +119,9 @@
     // a focus side strip draws no command zone (its header counts stand in)
     const cmd = strips.has(seat) ? 0 : (byseat.get(seat)?.commanders?.length ?? 0);
     return rows.map((r) => r.map((s) => ({ weight: s.weight, units: slotUnits(s) + (s.key === 'creatures' ? cmd : 0) })));
+  }
+  function scalesOf(rows: BoardRow[]): number[] {
+    return rows.map((r) => rowScale(r.map((s) => s.key)));
   }
   function cellBox(c: SeatCell): { w: number; h: number } {
     if (arr.mode === 'focus') {
@@ -162,7 +171,7 @@
       // A rim band takes height from the panel, a strip's side band width.
       const panelW = hand?.at === 'side' ? b.w - hand.band - GAP : b.w;
       const panelH = hand && hand.at !== 'side' ? b.h - hand.band : b.h;
-      return seatSize({ panelW, panelH, header: true, strip: c.strip, rows: demands(oppRows[i], c.seat), artBelow: profile.cards.artBelow });
+      return seatSize({ panelW, panelH, header: true, strip: c.strip, rows: demands(oppRows[i], c.seat), scales: c.strip ? undefined : scalesOf(oppRows[i]), artBelow: profile.cards.artBelow });
     });
     return shareOpponentSize(raw, arr.cells.map((c) => c.strip), profile.cards.artBelow);
   });
@@ -174,6 +183,7 @@
     header: showOwnHeader,
     strip: false,
     rows: demands(ownRows, arr.own),
+    scales: scalesOf(ownRows),
     artBelow: profile.cards.artBelow,
   }));
   const mirrored = $derived(profile.table.orientation === 'mirrored');

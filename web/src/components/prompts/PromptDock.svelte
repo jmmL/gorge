@@ -44,7 +44,8 @@
     onPositionChange?: (p: DockPoint) => void;
   } = $props();
 
-  const decision = $derived(dockAnswers(logic.active) ? logic.active : null);
+  // Combat declarations are answered by the action cluster's CombatBar beside the board, not here.
+  const decision = $derived(dockAnswers(logic.active) && logic.active?.kind !== 'attackers' && logic.active?.kind !== 'blockers' ? logic.active : null);
   const fromProfile = $derived(dockFromProfile(layoutStore.prompt, typeof window === 'undefined' ? { w: 0, h: 0 } : viewport()));
   const placement = $derived(placementProp ?? effectivePlacement(layoutStore.prompt, decision));
   const saved = $derived(positionProp !== undefined ? positionProp : fromProfile.position);
@@ -336,7 +337,7 @@
   /* Docked: the art is a banner across the top, the body overlaps its fade. */
   .prompt-dock.rail,
   .prompt-dock.rail-bottom {
-    grid-template-rows: 5.5rem auto;
+    grid-template-rows: 3.25rem auto;
     padding: 0;
     border-bottom: 1px solid var(--edge-inst);
     max-height: 70vh;

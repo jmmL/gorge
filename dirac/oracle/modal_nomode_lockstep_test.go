@@ -99,6 +99,9 @@ func synthPoolWith(t *testing.T, cards ...string) (string, cardset.Set) {
 			return name, set
 		}
 	}
-	t.Fatalf("no synthetic pool holds %v", cards)
-	return "", nil
+	// a list added to standard.txt moves its cards out of the tail pools and
+	// no synthetic pool may hold the witnesses together any more (MH3's
+	// Thraben Charm beside Cloudcrown Oak, exp 179): build a table of just
+	// these cards, movedReproSet's fallback (printed_delve_test.go)
+	return "moved", movedReproSet(t, [2][]string{cards, nil})
 }

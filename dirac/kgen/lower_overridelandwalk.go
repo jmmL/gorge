@@ -16,6 +16,24 @@ func (lc *lowerCtx) overrideAddKeyword(sp *params, o *lOverride) (*lFilter, erro
 	if !ok {
 		return nil, nil
 	}
+	k, attackKws, err := splitAttackKwGrant(k) // lower_attackkwgrant.go
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range attackKws {
+		// CR 702.86a granted by an override static (Idol of False Gods'
+		// "it's a 0/0 creature ... and it has annihilator 2"): the latent
+		// Attacks Self trigger rides the override's granted abilities, the
+		// Continuous static's st.Grant shape (lower_continuous.go)
+		idx, err := lc.attackKwGrantTrigger(line)
+		if err != nil {
+			return nil, err
+		}
+		o.GrantAbility = append(o.GrantAbility, idx)
+	}
+	if k == "" {
+		return nil, nil
+	}
 	rest, landwalk, err := lc.splitLandwalkGrant(k, sp.str("Affected"))
 	if err != nil {
 		return nil, err

@@ -1332,6 +1332,33 @@ type dmgRec struct {
 	// infM: sources whose damage to a player is poison, not life loss
 	// (infect; kw_infect.go infectCombat)
 	infM slotMask
+	// llM: the sources that had lifelink as the pass's damage was assigned,
+	// before any replacement ran (llSnap). A shield counter spent preventing
+	// damage to a source unmodifies it (CR 700.9), and gorge still credits
+	// the lifelink a "modified creatures have lifelink" static gave it
+	// (Envoy of the Ancestors, MH3): lifelink is read from the source as it
+	// deals the damage, not after the pass's prevention.
+	llM  slotMask
+	llOn bool
+}
+
+// llSnap records which of r's sources have lifelink now (dmgRec.llM).
+func (s *State) llSnap(k *prep, r *dmgRec) {
+	r.llOn = true
+	for m := s.occ; m.any(); m = m.rest() {
+		sl := m.first()
+		if r.dealt[sl] > 0 && s.kw(k, sl)&kop.KwLifelink != 0 {
+			r.llM = r.llM.with(sl)
+		}
+	}
+}
+
+// hasLL is lifelink for r's source sl: the snapshot when one was taken.
+func (s *State) hasLL(k *prep, r *dmgRec, sl Slot) bool {
+	if r.llOn {
+		return r.llM.has(sl)
+	}
+	return s.kw(k, sl)&kop.KwLifelink != 0
 }
 
 type dmgEv struct {
@@ -1579,6 +1606,7 @@ func (s *State) combatDamage(k *prep, first bool) bool {
 			s.replOrderFreeze(k, &r, first) // gorge's replacement-order ask
 		}
 		if k.gen.anyRepl&rbShield != 0 {
+			s.llSnap(k, &r)       // lifelink as dealt, before a shield unmodifies a source
 			s.shieldCombat(k, &r) // CR 122.1c, event by event (ctr_shield.go)
 		}
 		if k.gen.anyRepl&(rbDblDmg|rbProtAll|rbProtCol|rbPlusDmg|rbPrevCol|rbPrevMill|rbSelfDmg) != 0 ||
@@ -1615,7 +1643,7 @@ func (s *State) combatDamage(k *prep, first bool) bool {
 				p.markDT(s.dtEvents(k, &r, sl))
 			}
 		}
-		if n := r.dealt[sl]; n > 0 && s.kw(k, sl)&kop.KwLifelink != 0 {
+		if n := r.dealt[sl]; n > 0 && s.hasLL(k, &r, sl) {
 			r.gain[p.ctrl] = s.addSat16(r.gain[p.ctrl], int(n))
 		}
 	}

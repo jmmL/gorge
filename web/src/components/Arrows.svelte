@@ -5,6 +5,7 @@
   import { promptHover } from '../lib/prompts/hover.svelte';
   import type { Arrow, End } from '../lib/arrows';
   import { hovered } from '../lib/hovered.svelte';
+  import { pickedCombatPairs } from '../lib/prompts/combat';
 
   /**
    * Arrows overlays the board with one line per arrowsFor(view) result. It
@@ -55,7 +56,14 @@
     // spaghetti this rules out.
     const preview = view.decision?.kind === 'target' ? previewArrowsFor(options) : [];
     const hover = hoverArrowFor(options, promptHover.link);
-    for (const arrow of [...arrowsFor(view, hoveredStack), ...preview, ...(hover ? [hover] : [])]) {
+    // Combat picked but not yet confirmed: draw it as if declared.
+    const pend: Arrow[] = [];
+    if (view.decision && options && (view.decision.kind === 'attackers' || view.decision.kind === 'blockers')) {
+      const pairs = pickedCombatPairs(view.decision, options.picked);
+      for (const a of pairs.attacks) pend.push({ from: { obj: a.obj }, to: a.battle ? { obj: a.battle } : { seat: a.seat }, kind: 'attack' });
+      for (const b of pairs.blocks) pend.push({ from: { obj: b.from }, to: { obj: b.to }, kind: 'block' });
+    }
+    for (const arrow of [...arrowsFor(view, hoveredStack), ...pend, ...preview, ...(hover ? [hover] : [])]) {
       const from = anchorEl(arrow.from);
       const to = anchorEl(arrow.to);
       if (!from || !to) continue;
@@ -123,7 +131,7 @@
       </marker>
     </defs>
     {#each lines as l, i (i)}
-      <line class="line line--{l.kind}" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke-width={l.kind === 'target-hover' ? 3 : 2} stroke-linecap="round" marker-end={`url(#arrow-${l.kind === 'target-preview' ? 'target' : l.kind})`} />
+      <line class="line line--{l.kind}" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke-width={l.kind === 'target-hover' || l.kind === 'block' || l.kind === 'attack' ? 3 : 2} stroke-linecap="round" marker-end={`url(#arrow-${l.kind === 'target-preview' ? 'target' : l.kind})`} />
     {/each}
   </svg>
 </div>
@@ -143,8 +151,8 @@
   .line--target-hover { stroke: var(--verdigris, #6fb7ae); }
   .head--target-hover { fill: var(--verdigris, #6fb7ae); }
   .line--attack { stroke: var(--ember); }
-  .line--block { stroke: var(--ink-dim); }
+  .line--block { stroke: #5b9bff; }
   .head--target { fill: var(--verdigris); }
   .head--attack { fill: var(--ember); }
-  .head--block { fill: var(--ink-dim); }
+  .head--block { fill: #5b9bff; }
 </style>

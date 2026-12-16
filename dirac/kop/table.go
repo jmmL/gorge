@@ -769,6 +769,14 @@ type CardDef struct {
 	// OfferingF is the offering's sacrifice filter (a battlefield permanent
 	// of the printed type its caster controls; HasOffering).
 	OfferingF FilterID
+	// HasEmerge is printed K:Emerge:<cost> (CR 702.119a; no KwMask bit is
+	// free): the hand offers the emerge cast (AkMayFlash on this card) under
+	// the plain cast's timing, beside it; it sacrifices a creature its caster
+	// controls and pays EmergeCost less that creature's mana value, from the
+	// generic part only (dirac/kw_emerge.go).
+	HasEmerge bool
+	// EmergeCost is the printed emerge cost (HasEmerge).
+	EmergeCost ManaCost
 	// FbBehold: the printed flashback cost carries Behold<N/Type> beside
 	// its mana (Kindle the Inner Flame): the printed flashback cast is
 	// offered only with BeholdN candidates and owes the behold (BeholdN/

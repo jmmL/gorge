@@ -326,7 +326,14 @@ func (s *State) globalGrantsGenIn(k *prep, from slotMask, sl Slot, lost bool, lt
 				seen[nseen].src, seen[nseen].ab = src, ab
 				nseen++
 			}
+			// each source's grant is its own instance (CR 113.2c): a
+			// once-each-turn granted trigger keys its limit on the granting
+			// permanent, so two Cursed Wombats give every permanent two
+			// triggers that each fire once a turn (gorge GrantedBy; exp 179)
+			prev := s.g.grantSrc
+			s.g.grantSrc = s.perms[src].obj + 1
 			f(cid, ab, 1, s.layerTs(src))
+			s.g.grantSrc = prev
 		}
 	}
 	// the emblems' Continuous grants: an emblem is not a permanent, it is

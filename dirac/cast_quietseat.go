@@ -234,7 +234,7 @@ func quietCardBits(t *kop.Table, k *prep, i int) uint16 {
 		q |= qInst
 	}
 	if len(cd.Faces) != 0 || cd.FaceMode != 0 || cd.MorphFamily != 0 || cd.HasForetell || cd.HasSneak ||
-		cd.HasOffering || cd.HasMayFlash || cd.SelfFlashSA == kop.SfsaTeamwork {
+		cd.HasOffering || cd.HasEmerge || cd.HasMayFlash || cd.SelfFlashSA == kop.SfsaTeamwork {
 		q |= qHand
 	}
 	if cd.Escape || cd.Mayhem || cd.Retrace {
@@ -283,7 +283,7 @@ func quietInstant(k *prep, cd *kop.CardDef, pc *pcard) bool {
 // quietOpenCast: the card's cast price is not bounded below by its mana cost.
 func quietOpenCast(cd *kop.CardDef, pc *pcard) bool {
 	return pc.altCost || cd.NoManaCost || cd.Cost.Phyrexian() || cd.Convoke || cd.Delve || cd.Improvise || cd.SpellWaterbend != 0 ||
-		cd.HasWarp || cd.Suspend != 0 || cd.HasWebSling || cd.HasSneak || cd.HasMayFlash || cd.HasOffering || cd.HasEvoke ||
+		cd.HasWarp || cd.Suspend != 0 || cd.HasWebSling || cd.HasSneak || cd.HasMayFlash || cd.HasOffering || cd.HasEmerge || cd.HasEvoke ||
 		cd.HasDash || cd.HasBlitz || cd.HasSurge || cd.HasMadness || cd.HasMiracle || cd.Impending != 0 || cd.Teamwork != 0 ||
 		cd.SelfFlash || cd.Harmonize || cd.HasModeCost || cd.HasOverload || cd.HasBestow || cd.HasMutate || cd.HasPlot || cd.HasForetell ||
 		cd.MorphFamily != 0 || cd.AltCost != (kop.ManaCost{})

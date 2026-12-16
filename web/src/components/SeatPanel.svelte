@@ -36,8 +36,14 @@
    * else. See toneOf — the distinction comes from option kinds, not from the
    * prompt text.
    */
-  let { view, seats, ctx, table, match, state = null, placement = 'board' }: {
+  let { view, seats, ctx, table, match, state = null, placement = 'board', newGame = null }: {
     view: View; seats: SeatInfo[]; ctx: SeatCtx; table: string; match: number;
+    /**
+     * newGame, when the route can start another game of the same kind (a
+     * vs-bot table, or an Opus table whose service is known), puts a "New game"
+     * button under the result: new random decks and a new seed.
+     */
+    newGame?: { label: string; busy: boolean; error: string | null; start: () => void } | null;
     /** In-game decisions live under ACTIONS; board is reserved for the opening-hand mulligan. */
     placement?: 'board' | 'flyout' | 'strip';
     /**
@@ -195,6 +201,12 @@
   <div class="seat-panel over" data-tone="idle" role="status">
     <p class="prompt result">{view.draw ? 'Draw' : winLine(seats[view.winner ?? -1]?.name ?? view.players.find((p) => p.seat === view.winner)?.name ?? `Seat ${view.winner}`)}</p>
     <p class="sub">Match over</p>
+    {#if newGame}
+      <button type="button" class="new-game" data-new-game disabled={newGame.busy} onclick={() => newGame.start()}>
+        {newGame.busy ? 'Starting…' : newGame.label}
+      </button>
+      {#if newGame.error}<p class="sub new-game-error" role="alert">{newGame.error}</p>{/if}
+    {/if}
   </div>
 {:else}
   <div
@@ -544,6 +556,23 @@
      neither mana, card colour nor seat identity. */
   .over {
     align-items: center;
+  }
+  .new-game {
+    margin: 0 var(--sp-3) var(--sp-3);
+    padding: var(--sp-2) var(--sp-4);
+    border: 1px solid color-mix(in srgb, var(--gilt) 70%, #fff);
+    border-radius: 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--gilt) 88%, #fff) 0%, var(--gilt) 100%);
+    color: #2a1f0e;
+    font: 600 var(--t-14) var(--font-ui);
+    cursor: pointer;
+  }
+  .new-game:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+  .new-game-error {
+    color: var(--danger);
   }
   .result {
     font-size: var(--t-20);

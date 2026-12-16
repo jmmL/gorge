@@ -21,7 +21,7 @@
   import type { CardOptions } from '../lib/cardoptions';
   import { attachedTo } from '../lib/board';
   import { regionRows, type BoardRow, type RegionSlot } from '../lib/boardregions';
-  import { rowFit, CARD_RATIO, GAP, type SeatSize } from '../lib/cardsizing';
+  import { rowFit, CARD_RATIO, GAP, type SeatSize, rowScale, ROW_PAD } from '../lib/cardsizing';
   import { ANCHOR_LABELS, ORDER_LABELS, REGION_LABELS, type Overflow } from '../lib/layoutprofile';
   import type { SeatGlow } from '../lib/seatglow';
   import { layoutStore } from '../lib/layouts.svelte';
@@ -104,16 +104,24 @@
   const who = $derived(name || player.name || `Seat ${player.seat}`);
 
   /** the width one group takes: a tapped pile is a landscape slot, a stacked pile adds its spine gutter */
-  function groupWidth(slot: RegionSlot, i: number): number {
+  function groupWidth(slot: RegionSlot, i: number, cw: number): number {
     const g = slot.groups[i];
-    const w = g.cards.every((c) => c.tapped) ? sz.cardW / CARD_RATIO : sz.cardW;
+    const w = g.cards.every((c) => c.tapped) ? cw / CARD_RATIO : cw;
     return w + (g.cards.length > 1 ? 24 : 0);
   }
+  /** a row's card width: the creature row's at full size, the others at rowScale (cardsizing) */
+  function rowCardW(row: BoardRow): number {
+    return Math.max(16, Math.round(sz.cardW * (strip ? 1 : rowScale(row.map((s) => s.key)))));
+  }
+  function rowGrow(row: BoardRow): number {
+    return sz.cardH * (strip ? 1 : rowScale(row.map((s) => s.key))) + ROW_PAD;
+  }
   function fitFor(row: BoardRow, slot: RegionSlot) {
+    const cw = rowCardW(row);
     const total = row.reduce((s, r) => s + r.weight, 0) || 1;
     const regionW = ((sz.rowsW - (row.length - 1) * GAP) * slot.weight) / total;
     const cmd = slot.key === 'creatures' && !strip ? (player.commanders?.length ?? 0) : 0;
-    const widths = [...Array.from({ length: cmd }, () => sz.cardW), ...slot.groups.map((_, i) => groupWidth(slot, i))];
+    const widths = [...Array.from({ length: cmd }, () => cw), ...slot.groups.map((_, i) => groupWidth(slot, i, cw))];
     return rowFit(regionW, widths, overflow);
   }
 </script>
@@ -145,7 +153,7 @@
     {/if}
     <div class="rows">
       {#each board as row, ri (ri)}
-        <div class="row" data-board-row={ri}>
+        <div class="row" data-board-row={ri} style:flex-grow={rowGrow(row)} style:--card-w="{rowCardW(row)}px">
           {#each row as slot (slot.key)}
             {@const fit = fitFor(row, slot)}
             <div
@@ -155,7 +163,7 @@
               data-fit={fit.mode}
               style:flex-grow={slot.weight}
               style:--spacing="{fit.spacing}px"
-              style:--card-w={fit.scale !== 1 ? `${Math.round(sz.cardW * fit.scale)}px` : undefined}
+              style:--card-w={fit.scale !== 1 ? `${Math.round(rowCardW(row) * fit.scale)}px` : undefined}
             >
               {#if profile.cards.outlines}
                 <span class="region-label">{REGION_LABELS[slot.key]} · {ORDER_LABELS[slot.order]} · {ANCHOR_LABELS[slot.anchor].toLowerCase()}</span>

@@ -2549,6 +2549,12 @@ type genState struct {
 	// enterNF fold, which places the printed, requested, own/foreign-body and
 	// effect-borne entry counters.
 	entrySelf uint8
+	// bestowEnt: the entrant of entrySelf is a bestowed Aura spell resolving
+	// attached (enterAttached): its entry counters are placed on an Aura, not
+	// a creature (CR 702.103b; gorge attaches it before the entry counters,
+	// so Branching Evolution's "a creature you control" does not double a
+	// bestowed Nyxborn Hydra's X counters). kw_bestow.go bestowAttached.
+	bestowEnt bool
 	// tokPT: the P/T set the token entering next takes with its entry
 	// (act_tokenpt.go): on, how many more entering tokens take it after the
 	// next (a mint of X), the override index, the evaluated P/T

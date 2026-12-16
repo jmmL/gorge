@@ -351,6 +351,9 @@ func dumpLIR(w io.Writer, c *lCard) {
 		}
 	}
 	dumpOffering(w, c)
+	if c.Emerge != nil {
+		fmt.Fprintf(w, " emerge=%s", *c.Emerge)
+	}
 	if c.FbBeholdN != 0 {
 		fmt.Fprintf(w, " fbbehold=%d%s", c.FbBeholdN, c.FbBeholdF)
 	}

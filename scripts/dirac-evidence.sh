@@ -40,7 +40,9 @@
 #
 # POOLS, SURFACES and MULLIGANS narrow a run, and only the named runs' files change.
 # PLAY_REFUSED=1 plays the refused cards too; GATE_SLICE=1 plays a deck pool's supported cards
-# only, as the gate does. WORKERS is games in parallel.
+# only, as the gate does. WORKERS is games in parallel (default: $CORES when the queue sets it, else 4).
+# KFUZZ=<binary> plays a prebuilt kfuzz (pinned to a commit, its tables already made) and skips
+# make dirac-tables and the build, so a queued job does not build whatever the tree holds when it starts.
 # The caller caps the process, for example:
 #   systemd-run --user --scope -q -p MemoryMax=16G -p CPUQuota=800% env GOWORK=off GOMAXPROCS=8 GOMEMLIMIT=12GiB WORKERS=8 bash scripts/dirac-evidence.sh /tmp/evidence
 set -uo pipefail
@@ -51,8 +53,13 @@ mkdir -p "$out"
 out=$(readlink -f "$out")
 export GOWORK=off
 
-make dirac-tables >"$out/tables.log" 2>&1 || { tail -5 "$out/tables.log"; exit 2; }
-go build -trimpath -o "$out/kfuzz" ./dirac/oracle/cmd/kfuzz || exit 2
+if [ -n "${KFUZZ:-}" ]; then
+	# a prebuilt kfuzz pinned to a commit (a queued job): its tables must already exist
+	cp "$KFUZZ" "$out/kfuzz" || exit 2
+else
+	make dirac-tables >"$out/tables.log" 2>&1 || { tail -5 "$out/tables.log"; exit 2; }
+	go build -trimpath -o "$out/kfuzz" ./dirac/oracle/cmd/kfuzz || exit 2
+fi
 
 if [ -n "${POOLS:-}" ]; then
 	pools=$POOLS
@@ -63,7 +70,9 @@ else
 fi
 surfaces=${SURFACES:-autopay full}
 mulligans=${MULLIGANS:-0 1}
-workers=${WORKERS:-4}
+cores=${CORES:-4}
+workers=${WORKERS:-${cores%.*}}
+[ "$workers" -ge 1 ] 2>/dev/null || workers=1
 
 fail=0
 for pool in $pools; do

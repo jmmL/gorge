@@ -1186,6 +1186,14 @@ func (c *lClause) prop(p string, knownSub func(string) bool) error {
 			return c.addNotSub(w)
 		}
 	}
+	if p == "NotDefinedTargeted" {
+		// gorge wordNotDefinedTargeted is wordTargetedBy negated: not among
+		// the resolving ability's targets, under the same binding gate
+		// (filter_word.go); the '!targetedBy' lowering (Sorin, Ravenous
+		// Neonate's "a white permanent other than that creature")
+		i, _ := notF2Bit("targetedBy")
+		return c.setCmp(cmpNotF2, 0, i, "", "")
+	}
 	if ok, err := c.noNameTwinGrave(p); ok {
 		return err // lower_filterwords.go
 	}

@@ -996,11 +996,11 @@ func (g *GorgeSide) priorityVocabulary(fr *frame) {
 				add(prioEntry{a: Pack(ActCast, ref(o.Obj), RefNone, castModeOther|uint8(o.AltCostIndex)<<4), opt: o.Index})
 				continue
 			}
-			if o.Mode == "mayflash" || o.Mode == "offering" {
+			if o.Mode == "mayflash" || o.Mode == "offering" || o.Mode == "emerged" {
 				// CR 702.8: the kernel's AkMayFlash canonicalises to
 				// castModeOther, like "web-slinging" (kw_mayflash.go); so
-				// does the offering cast that rides it (CR 702.48;
-				// kw_offering.go)
+				// do the offering and emerge casts that ride it (CR 702.48,
+				// 702.119a; kw_offering.go, kw_emerge.go)
 				if o.AltCostIndex > 15 {
 					note("cast/mayflash")
 					continue

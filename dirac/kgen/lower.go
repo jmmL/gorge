@@ -28,6 +28,7 @@ var ignoredParams = map[string]bool{
 	"AIPhyrexianPayment": true, // Forge's AI hint for paying a Phyrexian pip with life; gorge never reads it
 	"ChangeValidDesc":    true, // Dig/ChangeZone caption text ("nonland"); gorge lists it in params.DescriptiveKeys (descriptive.go), never read
 	"IfDesc":             true, // caption text; gorge lists it in params.DescriptiveKeys (descriptive.go), never read
+	"DamageDesc":         true, // EachDamage caption text ("damage equal to its power"; Signature Slam); gorge never reads it (only its param census lists it)
 	"NoPutDesc":          true, // caption text; gorge lists it in params.DescriptiveKeys (descriptive.go), never read
 	"PrimaryPrompt":      true, // caption text; gorge lists it in params.DescriptiveKeys (descriptive.go), never read
 	"AINoRecursiveCheck": true, // Forge AI hint: only in gorge's accepted-key lists (params/mana.go, params/dealdamage.go, changezone_params.go), never read
@@ -697,6 +698,7 @@ func (lc *lowerCtx) lowerTail() {
 	lc.refuseWebSlingCombos()
 	lc.refuseMayFlashCombos()
 	lc.refuseOfferingCombos() // lower_offering.go
+	lc.refuseEmergeCombos()   // lower_emerge.go
 	lc.refuseEvokeCombos()
 	lc.refuseDashCombos()          // lower_dash.go
 	lc.refuseBlitzCombos()         // lower_blitz.go
@@ -1749,6 +1751,8 @@ func (lc *lowerCtx) lowerKeywords() {
 			lc.lowerEscalate(node, param) // lower_escalate.go
 		case head == "Offering":
 			lc.lowerOffering(node, param) // lower_offering.go
+		case head == "Emerge":
+			lc.lowerEmerge(node, param) // lower_emerge.go
 		case head == "Casualty":
 			// CR 702.153a: the optional creature sacrifice and the copy
 			// trigger are the kernel's casualty cast (kw_casualty.go). The

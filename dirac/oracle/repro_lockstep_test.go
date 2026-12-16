@@ -45,6 +45,11 @@ func synthReproRun(t *testing.T, file, pool string, cfg Config) (Result, int) {
 	}
 	reg := synthReg(t)
 	set := reproPoolSet(t, pool)
+	if cardset.IsSynthName(pool) && !reproCardsIn(set, r) {
+		// the recording's cards left this pool when their set joined
+		// standard.txt (MH3's Refurbished Familiar left tail-18, exp 179)
+		set = movedReproSet(t, r.Cards)
+	}
 	m, err := r.Matchup(reg)
 	if err != nil {
 		t.Fatal(err)

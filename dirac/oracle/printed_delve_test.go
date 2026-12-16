@@ -83,9 +83,58 @@ func buildPrintedDelveSet(t *testing.T, cardsDir string, names []string) cardset
 func reproSet(t *testing.T, pool string, r *Repro) cardset.Set {
 	t.Helper()
 	if pool != "custom" {
-		return cardsettest.Synth(t, pool)
+		set := cardsettest.Synth(t, pool)
+		if reproCardsIn(set, r) {
+			return set
+		}
+		// A card the recording dealt has since moved to another synthetic
+		// list (MH3 joined standard.txt, exp 179, and its cards left the
+		// tail buckets): the game's table is built from its two decks alone,
+		// so a set of exactly the recording's cards replays the same game.
+		// Its own cache: a mutation test lowers printedDelveSet's under a
+		// Debug flag (TestKickerSplitTargetLifeGainMutation), and that table
+		// must not serve a lockstep replay.
+		return cardset.Raw(movedReproSet(t, r.Cards))
 	}
 	return cardset.Raw(printedDelveSet(t, r.Cards))
+}
+
+var movedTables sync.Map
+
+// movedReproSet is printedDelveSet's table for a recording whose pool no
+// longer holds all its cards, cached apart from printedDelveSet's.
+func movedReproSet(t *testing.T, cards [2][]string) cardset.Set {
+	t.Helper()
+	var names []string
+	for _, d := range cards {
+		names = append(names, d...)
+	}
+	slices.Sort(names)
+	names = slices.Compact(names)
+	cardsDir, err := cardset.CorpusDir()
+	if err != nil {
+		corpusDirOrSkip(t)
+		t.Fatal(err)
+	}
+	key := cardsDir + "\x00" + strings.Join(names, "\x00")
+	if v, ok := movedTables.Load(key); ok {
+		return v.(cardset.Set)
+	}
+	set := buildPrintedDelveSet(t, cardsDir, names)
+	movedTables.Store(key, set)
+	return set
+}
+
+// reproCardsIn reports whether set holds every card of r's two decks.
+func reproCardsIn(set cardset.Set, r *Repro) bool {
+	for _, d := range r.Cards {
+		for _, n := range d {
+			if _, ok := set.Lookup(n); !ok {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // TestPrintedDelveReprosLockstep replays the two printed-delve repros on the

@@ -1,0 +1,17 @@
+{
+  "card": "Phyrexian Tower",
+  "class": "lockstep",
+  "why": "with Phyrexian Tower ({T}, sacrifice a creature: Add {B}{B}) on the board, the kernel offers casts gorge's census withholds (kicked Depth Defiler, Twisted Riddlekeeper); the kernel defers this shape (SecondSacTapManaAb, mana_othersac.go)",
+  "repro": {
+    "pool": "std-mh3",
+    "surface": "autopay",
+    "seed": 1,
+    "pair": 144,
+    "policy": "random",
+    "mulligans": 1
+  },
+  "evidence": [
+    "ev-tail-73-c000",
+    "ev-tail-73-c001"
+  ]
+}

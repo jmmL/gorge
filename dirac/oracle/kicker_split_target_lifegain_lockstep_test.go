@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/adams-shaun/gorge/dirac"
-	"github.com/adams-shaun/gorge/dirac/cardset/cardsettest"
+	"github.com/adams-shaun/gorge/dirac/cardset"
 	"github.com/adams-shaun/gorge/engine/events"
 	"github.com/adams-shaun/gorge/engine/state"
 )
@@ -159,7 +159,9 @@ func TestKickerSplitTargetLifeGainFourSeat(t *testing.T) {
 		return
 	}
 	kick, plain := kickerSplitKickDeck(), kickerSplitPlainDeck()
-	set := cardsettest.Synth(t, "tail-25")
+	// The pods' own cards: Expel the Unworthy (MH3) left tail-25 when MH3
+	// joined standard.txt (exp 179).
+	set := cardset.Raw(movedReproSet(t, [2][]string{kick, plain}))
 	tally := &kickerSplitTally{}
 	play := fourSeatSetPlay(t, set, [4][]string{kick, plain, kick, plain},
 		nil, tally.check, nil, kickerSplitPolicy)

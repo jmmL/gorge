@@ -1095,6 +1095,9 @@ func (s *State) priorityGraveAct(k *prep, d *Decision, p uint8, sorc bool, av *a
 			if a.Cost.Flags&kop.CostSorcery != 0 && !sorc {
 				continue
 			}
+			if s.actForbiddenOff(k, o, p) {
+				continue // a chosen-name prohibition reaches the graveyard and exile (cast_cantactivate.go)
+			}
 			if s.castHeldOut(o) {
 				continue // CR 733.2: reversed twice in a row with no progress (Purple Pentapus), as the battlefield offer reads it
 			}

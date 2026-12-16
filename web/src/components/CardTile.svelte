@@ -9,6 +9,7 @@
   import { SICK_TAP_REASON, sickUntappableManaSource } from '../lib/sicktap';
   import { pointerRelease } from '../lib/pointer';
   import { botPick } from '../lib/botpick.svelte';
+  import { combatBoard } from '../lib/combatboard.svelte';
 
   /**
    * CardTile is the battlefield/stack/strip face of one object. It has no
@@ -202,6 +203,13 @@
   // with, or target), and the pending decision offers it something.
   const advised = $derived(tileOptions ? botPick.obj(card.id) : null);
 
+  // Board blocking (lib/combatboard): the attacker's letter, worn by the
+  // attacker and by each creature picked to block it.
+  const combatTag = $derived(combatBoard.tags.get(card.id) ?? null);
+  function onTileClick(e: MouseEvent): void {
+    if (combatBoard.click(card.id)) e.stopPropagation();
+  }
+
   function capture(): void {
     const r = root?.getBoundingClientRect();
     anchor = r ? { left: r.left, top: r.top, right: r.right } : null;
@@ -220,6 +228,9 @@
   class:attacking={card.attacking}
   class:art
   data-obj={card.id}
+  data-combat-role={combatTag?.role}
+  data-combat-armed={combatTag?.armed || undefined}
+  onclick={onTileClick}
   bind:this={root}
   tabindex="0"
   role="button"
@@ -234,6 +245,10 @@
   <div class="slot">
     <div class="face"><CardImage {card} {size} pt={false} /></div>
     {#if art}<span class="art-name" aria-hidden="true">{card.name}</span>{/if}
+
+    {#if combatTag}
+      <span class="combat-tag data" data-combat-tag={combatTag.letter} title={combatTag.role === 'attacker' ? `Attacker ${combatTag.letter}` : combatTag.letter === '?' ? 'Now click the attacker to block' : `Blocks attacker ${combatTag.letter}`}>{combatTag.role === 'blocker' && combatTag.letter !== '?' ? '⛨' : ''}{combatTag.letter}</span>
+    {/if}
 
     {#if shownMarks.length}
       <div class="marks data" title={allMarks}>
@@ -403,7 +418,7 @@
     padding: 1px 3px;
     background: color-mix(in srgb, var(--felt-sunk) 78%, transparent);
     color: var(--ink);
-    font-size: var(--t-10);
+    font-size: var(--t-12);
     line-height: 1.3;
     white-space: nowrap;
     overflow: hidden;
@@ -426,7 +441,8 @@
   .sick-tap {
     position: absolute;
     right: 2px;
-    bottom: 2px;
+    /* sits just above the P/T band so the two never overlap */
+    bottom: calc(var(--t-14) * 1.35 + 4px);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -449,6 +465,46 @@
     pointer-events: none;
   }
 
+  /* Board blocking: the attacker's letter in a big disc, top right; the
+     blockers picked for it wear the same letter in blue. The armed tile
+     (clicked first, waiting for its partner) pulses. */
+  .combat-tag {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 3;
+    min-width: 1.9em;
+    height: 1.9em;
+    padding: 0 0.35em;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--t-16);
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    background: var(--danger);
+    border: 2px solid #fff;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.6);
+    pointer-events: none;
+  }
+  .card-tile[data-combat-role='blocker'] .combat-tag {
+    background: #2f6fd6;
+  }
+  .card-tile[data-combat-role] {
+    cursor: pointer;
+  }
+  .card-tile[data-combat-armed] {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--gilt, #d4ad62) !important;
+    animation: combat-armed 1s ease-in-out infinite alternate;
+  }
+  @keyframes combat-armed {
+    from { filter: brightness(1); }
+    to { filter: brightness(1.25); }
+  }
+
   /* Top left: keyword marks, as one band rather than scattered ink. */
   .marks {
     position: absolute;
@@ -461,8 +517,8 @@
   }
   .mark {
     background: color-mix(in srgb, var(--felt-sunk) 86%, transparent);
-    color: var(--ink-dim);
-    font-size: var(--t-10);
+    color: var(--ink);
+    font-size: var(--t-12);
     line-height: 1.35;
     letter-spacing: -0.03em;
     padding: 0 2px;
@@ -520,8 +576,9 @@
     border-left: 1px solid var(--edge-felt);
     border-radius: var(--radius) 0 var(--radius-card) 0;
     overflow: hidden;
-    font-size: var(--t-11);
-    line-height: 1.45;
+    font-size: var(--t-14);
+    font-weight: 600;
+    line-height: 1.35;
   }
   .stats__dmg {
     font-size: inherit;

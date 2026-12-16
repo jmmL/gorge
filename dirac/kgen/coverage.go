@@ -14,11 +14,21 @@ type coverage struct {
 	lowered          int // cards that lowered and built, whether or not refused by name
 	refused          []refusal
 	deckHits         map[string]int // refused card -> decks it blocks
+	// tokRefused is a refused token's (or back face's) own refusals, by
+	// name: the table prints them under the card's "token refused" row, so
+	// a flip-walker's back face shows what blocks it. Display only: the
+	// counts and classes read refused alone.
+	tokRefused map[string][]refusal
 }
 
 func computeCoverage(p *pool, lw *lowered) coverage {
 	bad := map[string]bool{}
-	cv := coverage{decks: len(p.decks), cards: len(lw.cards), deckHits: map[string]int{}}
+	cv := coverage{decks: len(p.decks), cards: len(lw.cards), deckHits: map[string]int{}, tokRefused: map[string][]refusal{}}
+	for _, t := range lw.tokens {
+		if len(t.Refusals) > 0 {
+			cv.tokRefused[t.Name] = t.Refusals
+		}
+	}
 	for _, c := range lw.cards {
 		if c.loweredOK() {
 			cv.lowered++
@@ -74,11 +84,20 @@ func writeCoverage(w io.Writer, pool string, cv coverage) {
 		return a.Node < b.Node
 	})
 	for _, r := range cv.refused {
-		if cardList {
-			fmt.Fprintf(w, "| %s | %s | %s |\n", r.Card, mdEscape(r.Node), mdEscape(r.Reason))
-			continue
+		rows := []refusal{r}
+		if r.Reason == "token refused" {
+			name := strings.TrimPrefix(r.Node, "token ")
+			for _, tr := range cv.tokRefused[name] {
+				rows = append(rows, refusal{Card: r.Card, Node: "token " + name + ": " + tr.Node, Reason: tr.Reason})
+			}
 		}
-		fmt.Fprintf(w, "| %s | %d | %s | %s |\n", r.Card, cv.deckHits[r.Card], mdEscape(r.Node), mdEscape(r.Reason))
+		for _, r := range rows {
+			if cardList {
+				fmt.Fprintf(w, "| %s | %s | %s |\n", r.Card, mdEscape(r.Node), mdEscape(r.Reason))
+				continue
+			}
+			fmt.Fprintf(w, "| %s | %d | %s | %s |\n", r.Card, cv.deckHits[r.Card], mdEscape(r.Node), mdEscape(r.Reason))
+		}
 	}
 	// Refusals by reason class.
 	byReason := map[string]int{}

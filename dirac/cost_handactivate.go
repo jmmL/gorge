@@ -44,6 +44,9 @@ func (s *State) handActOffer(k *prep, d *Decision, p uint8, sorc bool, av *avail
 	if a.Cost.Flags&kop.CostSorcery != 0 && !sorc {
 		return
 	}
+	if s.actForbiddenOff(k, o, p) {
+		return // a chosen-name prohibition reaches the hand (Disruptor Flute; cast_cantactivate.go)
+	}
 	if s.castHeldOut(o) {
 		return // CR 733.2: reversed twice in a row with no progress holds the card's every offer out (gorge castSuppressed), as priorityGraveAct reads it
 	}

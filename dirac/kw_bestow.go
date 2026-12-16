@@ -250,7 +250,8 @@ func (s *State) bestowSpellObj(o Obj) bool {
 // card: attached, or its host left since the last state-based check (gorge
 // keeps AttachedTo until the attachment SBA publishes the detach; lingerM).
 func (s *State) bestowAttached(k *prep, sl Slot) bool {
-	return k.t.Cards[s.cardAt(sl)].HasBestow && (s.perms[sl].attached != NoSlot || s.g.lingerM.has(sl))
+	return k.t.Cards[s.cardAt(sl)].HasBestow && (s.perms[sl].attached != NoSlot || s.g.lingerM.has(sl) ||
+		s.g.bestowEnt && s.g.entrySelf == uint8(sl)+1)
 }
 
 // bestowTy is CR 702.103b's type switch over the derived types t of sl.
@@ -328,7 +329,10 @@ func (s *State) bestowResolve(k *prep, e *stackEntry) {
 //
 //go:noinline
 func (s *State) enterAttached(k *prep, e *stackEntry) Slot {
+	savedBE := s.g.bestowEnt
+	s.g.bestowEnt = e.mode&modeBestowed != 0 && e.bestowedEntry() && !isPlayerTarget(e.tgt[0])
 	sl := s.enterNF(k, e.obj, e.ctrl, false, kop.ZoneStack, 0)
+	s.g.bestowEnt = savedBE
 	if isPlayerTarget(e.tgt[0]) {
 		// an Enchant:Player spell (the curses): the target is the player
 		// code, not an object (gorge auraEntry's toPlayer settle, the

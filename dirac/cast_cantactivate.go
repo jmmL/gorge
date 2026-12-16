@@ -167,3 +167,50 @@ func (s *State) actForbiddenBy(k *prep, sl Slot, p uint8, mana, loyal bool) bool
 	}
 	return hit
 }
+
+// actForbiddenOff is actForbiddenBy for an ability activated from off the
+// battlefield (cycling, channel and typecycling from the hand; a graveyard
+// or exile ability) of the card o, by player p: a StatCantActivate whose
+// only card condition is its source's chosen name (ValidCard$
+// Card.NamedCard: Disruptor Flute, Pithing Needle, Sorcerous Spyglass)
+// forbids it when o has that name (gorge abilityRestricted matches the
+// card in any zone; MH3, exp 179). A named static with any further card
+// condition is the battlefield's only (cardset keeps refusing such a
+// matchup, pooldata_names.go).
+//
+//go:noinline
+func (s *State) actForbiddenOff(k *prep, o Obj, p uint8) bool {
+	if !k.gen.anyCantAct {
+		return false
+	}
+	name := s.nameKey(s.objs[o].card)
+	hit := false
+	s.eachCantActStatic(k, func(stc statSrc) bool {
+		a := stc.a
+		if a.Kind != kop.AbStatic || a.Static.Kind != kop.StatCantActivate {
+			return true
+		}
+		st := &a.Static
+		if st.A&kop.CantActNamed == 0 || st.A&3 == 2 || !nameOnlyFilter(k.t, st.Filter) {
+			return true
+		}
+		if st.StFlags&kop.StRaiseYou != 0 && stc.ctrl != p || st.StFlags&kop.StRaiseOpp != 0 && stc.ctrl == p {
+			return true
+		}
+		if c, ok := s.chosenNameOf(stc.sl); !ok || s.nameKey(c) != name {
+			return true
+		}
+		if st.Cond2 != 0 && !s.condEval(k, st.Cond2, s.ctxStatic(stc)) {
+			return true
+		}
+		hit = true
+		return false
+	})
+	return hit
+}
+
+// nameOnlyFilter: a StatCantActivate's card filter with nothing in it but
+// what kgen took into CantActNamed: it matches every card, in any zone.
+func nameOnlyFilter(t *kop.Table, f kop.FilterID) bool {
+	return f != 0 && t.Filters[f] == (kop.Filter{})
+}

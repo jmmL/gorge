@@ -162,6 +162,12 @@ func (s *State) priorityOptions(k *prep, d *Decision) {
 			continue
 		}
 		s.availOnce(k, p, &av, &haveAv)
+		if k.gen != nil && k.gen.uses.has(useEmerge) && k.t.Cards[c].HasEmerge && !twOnly {
+			// under the plain cast's timing and prohibition gates, before
+			// its affordability gate: the emerge cost is its own price
+			// (kw_emerge.go)
+			s.offerEmerge(k, d, p, o, c, &av)
+		}
 		if k.gen != nil && k.gen.anyWarp && (k.t.Cards[c].HasWarp || k.gen.anyWarpGrant) {
 			// before the plain affordability gate: a warp cast is offered
 			// even when the mana cost is not payable (CR 702.185a)
@@ -4031,6 +4037,10 @@ func (s *State) availOnce(k *prep, p uint8, av *avail, have *bool) {
 func (s *State) beginMayFlashCast(k *prep, o Obj) {
 	if c := s.objs[o].card; k.gen != nil && k.gen.uses.has(useOffering) && k.t.Cards[c].HasOffering {
 		s.beginOffering(k, o)
+		return
+	}
+	if c := s.objs[o].card; k.gen != nil && k.gen.uses.has(useEmerge) && k.t.Cards[c].HasEmerge {
+		s.beginEmerge(k, o) // kw_emerge.go
 		return
 	}
 	s.beginMayFlash(k, o)

@@ -61,6 +61,13 @@
   const STRIP_H = 40;
   let stage = $state<HTMLElement | null>(null);
   let liveSplit = $state<number | null>(null);
+  let stageW = $state(0);
+  // A phone-width board caps hand cards so the fan fits across the screen.
+  const phone = $derived(stageW > 0 && stageW <= 640);
+  const handCardW = (handCardH: number): number => {
+    const w = Math.round(handCardH * CARD_RATIO);
+    return stageW > 0 && stageW <= 640 ? Math.min(w, Math.round(stageW / 3.6)) : w;
+  };
   const own = $derived(seat !== null ? (view.players.find((p) => p.seat === seat) ?? null) : null);
   // A seated viewer always gets the hand row: it carries the seat box and the
   // action button even while the hand itself is empty or not supplied.
@@ -68,7 +75,7 @@
   const nameOf = (s: number) => seats[s]?.name || view.players.find((p) => p.seat === s)?.name || `Seat ${s}`;
 </script>
 
-<div class="board-stage" class:has-controls={controlsLive} bind:this={stage} data-board-stage>
+<div class="board-stage" class:has-controls={controlsLive} bind:this={stage} bind:clientWidth={stageW} data-board-stage>
   <Board {view} {seats} {options} stripH={STRIP_H} hand={hasHand} {mulligan} {liveSplit} ownHeader={own === null || mulligan}>
     {#snippet centre()}
       <CentreStrip
@@ -101,7 +108,7 @@
         </div>
         <div class="hand-slot" data-hand-slot>
           {#if own && hand}
-            {@render hand({ cardWidth: Math.round(handCardH * CARD_RATIO), visible: layoutStore.profile.hand.visible, raise: layoutStore.profile.hand.raise })}
+            {@render hand({ cardWidth: handCardW(handCardH), visible: phone ? 1 : layoutStore.profile.hand.visible, raise: layoutStore.profile.hand.raise })}
           {/if}
         </div>
         <div class="action-slot">
@@ -126,7 +133,7 @@
   .hand-row {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr) minmax(11rem, 15rem);
+    grid-template-columns: 11.5rem minmax(0, 1fr) 11rem;
     gap: var(--sp-3);
     height: 100%;
     padding: 0 var(--sp-3) var(--sp-2);
@@ -148,5 +155,18 @@
     height: 100%;
     min-width: 0;
     --own-seat-w: 0px;
+  }
+  /* A phone: three columns cannot fit, so the hand takes the full width and
+     the seat box and action button share a row under it. */
+  @media (max-width: 640px) {
+    .hand-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: var(--sp-1) var(--sp-2);
+      padding: 0 var(--sp-2) var(--sp-1);
+    }
+    .hand-slot { grid-column: 1 / -1; grid-row: 1; }
+    .seat-slot { grid-column: 1; grid-row: 2; }
+    .action-slot { grid-column: 2; grid-row: 2; max-width: 12.5rem; }
   }
 </style>

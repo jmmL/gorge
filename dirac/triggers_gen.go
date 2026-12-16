@@ -1203,7 +1203,7 @@ func (s *State) combatEventsGen(k *prep, r *dmgRec, dealt bool) {
 		if k.gen.anyCipher && r.dealtPl[sl] > 0 {
 			s.cipherHit(sl) // after the source's face and life-loss triggers (kw_cipher.go)
 		}
-		if !s.occ.has(sl) || s.kw(k, sl)&kop.KwLifelink == 0 {
+		if !s.occ.has(sl) || !s.hasLL(k, r, sl) {
 			continue
 		}
 		ll[nll] = sl

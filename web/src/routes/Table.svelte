@@ -49,7 +49,8 @@
   import { laterByObj, offHandPlays, optionsByObj, optionsByPlayer, resolveCardFollowUp, type CardOptions } from '../lib/cardoptions';
   import { isPlainManualTap, manualManaHidden, paymentRouteHidden } from '../lib/manualmana';
   import { castableActions } from '../lib/announcepay';
-  import { fetchCapabilities } from '../lib/api';
+  import { createGame, fetchCapabilities } from '../lib/api';
+  import { withBase } from '../lib/basepath';
   import { rematchDecks, startRematch } from '../lib/playvsbot';
   import { stuckDecision } from '../lib/prompt';
   import { loadLogShown, saveLogShown, type LogScope } from '../lib/logshown';
@@ -58,12 +59,15 @@
   import { seatColour } from '../lib/colours';
   import { seatRows } from '../lib/seattable';
   import { railEvents } from '../lib/dvr';
+  import FloatingStack from '../components/FloatingStack.svelte';
   import { buildCardOwnerColour } from '../lib/logrender';
   import { href, navigate } from '../lib/router';
   import { getSeat } from '../lib/seat';
   import { clickedOutside } from '../lib/modals';
   import { closesOptionsPanel } from '../lib/hotkeys';
   import { keymapStore } from '../lib/keymap.svelte';
+  import { combatBoard } from '../lib/combatboard.svelte';
+  import { attackClick, blockClick, combatTags } from '../lib/prompts/combat';
 
   // match (from the /t/:table/m/:match route) names a specific, already-played
   // match. Finished mode replays it end to end via loadFinished:
@@ -289,6 +293,61 @@
     return m.seats.findIndex((s) => s.human) === seatCtx.seat;
   });
 
+  // New game, offered under the result once a game is over (won, lost or
+  // conceded). An Opus table's seat link carries ?opus=<port>, the port of
+  // play/opus_seat.py's service, which creates the next two-person table and
+  // sits Opus at it. A vs-bot table creates a game against the same bot with
+  // the same mulligans and no deck ids, so the server deals two new random
+  // decks; every create mints a new seed, so the toss for who starts is new.
+  const opusParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('opus') : null;
+  const opusPort = opusParam !== null && /^\d{2,5}$/.test(opusParam) ? opusParam : null;
+  let newGameBusy = $state(false);
+  let newGameError = $state<string | null>(null);
+  const newGameable = $derived.by(() => {
+    if (!liveSeated || seatCtx === null || m.view?.over !== true) return false;
+    if (tableInfo?.event === true || tableInfo?.series === true || eventURL) return false;
+    if (opusPort !== null) return true;
+    if (tableInfo === null || m.seats.length !== 2) return false;
+    if (m.seats.filter((s) => s.human).length !== 1) return false;
+    return m.seats.findIndex((s) => s.human) === seatCtx.seat;
+  });
+  async function newGame() {
+    newGameBusy = true;
+    newGameError = null;
+    try {
+      let join: string;
+      if (opusPort !== null) {
+        let res: Response;
+        try {
+          res = await fetch(`${location.protocol}//${location.hostname}:${opusPort}/new`, { method: 'POST' });
+        } catch {
+          throw new Error(`Opus isn't running (nothing on port ${opusPort}): start play/opus_seat.py`);
+        }
+        const body = (await res.json().catch(() => ({}))) as { join?: string; error?: string };
+        if (!res.ok || !body.join) throw new Error(body.error ?? `the Opus service answered ${res.status}`);
+        join = body.join;
+      } else {
+        const info = tableInfo!;
+        const g = await createGame({
+          format: info.format as 'constructed' | 'commander',
+          ...(info.bot_policy ? { bot_policy: info.bot_policy } : {}),
+          mulligans: info.mulligans,
+          ...(info.paired_bot ? { paired_bot: info.paired_bot } : {}),
+        });
+        join = withBase(g.join);
+      }
+      window.location.href = join;
+    } catch (e) {
+      newGameError = e instanceof Error ? e.message : String(e);
+      newGameBusy = false;
+    }
+  }
+  const newGameOffer = $derived(
+    newGameable
+      ? { label: opusPort !== null ? 'New game vs Opus' : 'New game', busy: newGameBusy, error: newGameError, start: () => void newGame() }
+      : null,
+  );
+
   let restartConfirming = $state(false);
   let restartBusy = $state(false);
   let restartError = $state<string | null>(null);
@@ -437,6 +496,48 @@
   // active decision, is what makes one index serve both 'cards with valid
   // options' and 'valid targets' (the client only regroups options
   // the server already sent, and posts each one by its own index).
+  // Board blocking: click an attacker, then your blocker (either order). The
+  // armed state lives in combatBoard so every tile can read its own badge;
+  // picks go through panel.click exactly like the dock's rows.
+  $effect(() => {
+    const d = seated && panel !== null ? panel.active : null;
+    if (d !== null && d.kind === 'attackers' && panel !== null) {
+      const p = panel;
+      combatBoard.handler = (obj: number) => {
+        const index = attackClick(d, p.picked, obj);
+        if (index === null) return false;
+        p.click(index);
+        return true;
+      };
+      if (combatBoard.tags.size > 0) combatBoard.tags = new Map();
+      return;
+    }
+    if (d === null || d.kind !== 'blockers' || m.view === null) {
+      combatBoard.handler = null;
+      if (combatBoard.seq !== null || combatBoard.tags.size > 0) {
+        combatBoard.reset();
+        combatBoard.tags = new Map();
+      }
+      return;
+    }
+    if (combatBoard.seq !== d.seq) combatBoard.reset(d.seq);
+    const p = panel!;
+    combatBoard.handler = (obj: number) => {
+      const act = blockClick(d, p.picked, { attacker: combatBoard.attacker, blocker: combatBoard.blocker }, obj);
+      if (act === null) return false;
+      if (act.kind === 'arm-attacker') { combatBoard.attacker = act.id; combatBoard.blocker = null; }
+      else if (act.kind === 'arm-blocker') { combatBoard.blocker = act.id; combatBoard.attacker = null; }
+      else if (act.kind === 'disarm') { combatBoard.attacker = null; combatBoard.blocker = null; }
+      else {
+        p.click(act.index);
+        combatBoard.blocker = null;
+        if (act.keep === 'none') combatBoard.attacker = null;
+      }
+      return true;
+    };
+    combatBoard.tags = combatTags(d, m.view, p.picked, { attacker: combatBoard.attacker, blocker: combatBoard.blocker });
+  });
+
   const handPayments = $derived(castableActions(panel?.active ?? null, panel?.autoManaAvailable ?? false, panel?.autoPayMana ?? false));
   const offHand = $derived(seated && ownPlayer ? offHandPlays(m.view, ownPlayer.seat, panel?.active ?? null, handPayments) : []);
   const boardOptions = $derived.by((): CardOptions | null => {
@@ -684,9 +785,12 @@
              and the page looks hung while the live game waits elsewhere --
              which is exactly what happened the first time this was played.
              A seat acts only on the live table route. -->
+        {#if railSide === 'hidden'}
+          <FloatingStack view={m.view} yields={panel?.yields ?? null} onYield={panel ? (key) => panel.addYield(key) : null} viewerSeat={seated ? (seatCtx?.seat ?? null) : null} />
+        {/if}
         {#if seated && seatCtx && m.match !== null && !finished && (mulligan !== null || m.view.over)}
           {#key m.match}
-            <SeatPanel view={m.view} seats={m.seats} ctx={panelCtx ?? seatCtx} table={table} match={m.match} state={panel} />
+            <SeatPanel view={m.view} seats={m.seats} ctx={panelCtx ?? seatCtx} table={table} match={m.match} state={panel} newGame={newGameOffer} />
           {/key}
         {/if}
       </section>
@@ -933,22 +1037,73 @@
   }
   .table.rail-hidden {
     grid-template-columns: minmax(0, 1fr);
+    /* The parked drawer sits past the right edge; without this clip the page
+       is that much wider, and the browser scrolled it sideways (half the
+       board off screen) when the drawer's concede control changed while the
+       action row's Concede was armed. The partner drawer clips the same way. */
+    overflow-x: clip;
   }
   .table.rail-hidden .rail {
     position: absolute;
     top: 0;
-    right: 0;
     bottom: 0;
     z-index: 30;
     width: min(22rem, 85vw);
-    transform: translateX(calc(100% - 8px));
-    transition: transform 0.15s ease-out;
+    /* Slid off with a negative offset, not a transform: a transform would
+       make the drawer the containing block of the prompt dock's fixed
+       near-table and floating placements, which live inside it. */
+    right: calc(-1 * min(22rem, 85vw));
+    transition: right 0.15s ease-out;
     box-shadow: -10px 0 28px rgb(0 0 0 / 0.4);
   }
-  .table.rail-hidden .rail:hover,
-  .table.rail-hidden .rail:focus-within,
+  /* The hidden rail's pull tab: part of the rail, so hovering it opens the
+     drawer; it sticks out of the drawer's left edge onto the board. */
+  .table.rail-hidden .rail::before {
+    content: 'Log · Options';
+    position: absolute;
+    left: -1.6rem;
+    top: 4.5rem;
+    width: 1.6rem;
+    padding: var(--sp-3) 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: center;
+    font: 600 var(--t-12) var(--font-ui);
+    letter-spacing: 0.04em;
+    color: var(--ink-dim);
+    background: var(--instrument);
+    border: 1px solid var(--edge-inst);
+    border-left: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    cursor: pointer;
+  }
+  /* With the rail hidden the Feedback badge leaves the bottom-right corner
+     (the action button lives there) and becomes a second edge tab under the
+     rail's. */
+  :global(body:has(.table.rail-hidden) .feedback-badge) {
+    top: 14.5rem;
+    bottom: auto;
+    right: 0;
+    width: 1.6rem;
+    height: auto;
+    padding: var(--sp-3) 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    border-left: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: var(--ink-dim);
+  }
+  .table.rail-hidden .rail:hover:not(:has(:global(.prompt-dock.table:hover), :global(.prompt-dock.floating:hover)))::before,
+  .table.rail-hidden .rail:has(:global(.prompt-dock.rail), :global(.prompt-dock.rail-bottom))::before,
+  .table.rail-hidden.rail-peek .rail::before { visibility: hidden; }
+  /* The drawer opens on hover or focus -- but not for a near-table or
+     floating prompt, which is its DOM child but sits on the board -- while
+     the Options popover is open, and whenever a prompt docks in it. */
+  .table.rail-hidden .rail:hover:not(:has(:global(.prompt-dock.table:hover), :global(.prompt-dock.floating:hover))),
+  .table.rail-hidden .rail:focus-within:not(:has(:global(.prompt-dock.table:focus-within), :global(.prompt-dock.floating:focus-within))),
+  .table.rail-hidden .rail:has(:global(.prompt-dock.rail), :global(.prompt-dock.rail-bottom)),
   .table.rail-hidden.rail-peek .rail {
-    transform: none;
+    right: 0;
   }
   /* The paired bot's own rail (lib/partnerrail), on the side away from the
      main rail. As a column it gets its own width variable and the board keeps

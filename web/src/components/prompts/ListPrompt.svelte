@@ -30,14 +30,18 @@
    * summary above the rows (`children`), their quick answers
    * (`extraButtons`) and their live state (`status`).
    */
-  let { decision, logic, rowText = null, extraButtons = [], status = undefined, children }: {
+  let { decision, logic, rowText = null, extraButtons = [], status = undefined, collapseRowsAbove = 0, rowsLabel = 'pairings', children }: {
     decision: Decision;
     logic: SeatPanelState;
     rowText?: ((o: Option) => string) | null;
     extraButtons?: FooterButton[];
     status?: string | null;
+    /** above this many rows the numbered rows fold behind a "Show all" toggle (0 never folds); combat folds them because the board is the primary surface */
+    collapseRowsAbove?: number;
+    rowsLabel?: string;
     children?: Snippet;
   } = $props();
+  let showRows = $state(false);
 
   const rows = $derived(orderedOptions(decision, { filter: logic.searchFilter, autoPayMana: logic.autoPayMana }) ?? []);
   const digits = $derived(digitMap(rows.map((o) => o.index)));
@@ -90,7 +94,12 @@
       {/each}
     </div>
   {/if}
-  <div class="rows" data-options>
+  {#if collapseRowsAbove > 0 && rows.length > collapseRowsAbove}
+    <button class="rows-toggle" type="button" data-rows-toggle aria-expanded={showRows} use:pointerRelease onclick={() => (showRows = !showRows)}>
+      {showRows ? 'Hide' : 'Show'} all {rows.length} {rowsLabel}
+    </button>
+  {/if}
+  <div class="rows" data-options hidden={collapseRowsAbove > 0 && rows.length > collapseRowsAbove && !showRows}>
     {#each rows as opt (opt.index)}
       {@const at = logic.picked.indexOf(opt.index)}
       {@const count = decision.repeatable ? logic.picked.filter((i) => i === opt.index).length : 0}
@@ -133,6 +142,18 @@
     width: 100%;
     min-height: 0;
   }
+  .rows[hidden] { display: none; }
+  .rows-toggle {
+    align-self: flex-start;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--ink-dim);
+    font: var(--t-12) var(--font-ui);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .rows-toggle:hover { color: var(--ink); }
   .rows {
     display: grid;
     gap: 5px;

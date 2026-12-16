@@ -35,6 +35,37 @@ func activatesOffBattlefield(cd *kop.CardDef) bool {
 	return false
 }
 
+// namedProhibitionsOnly reports whether every card of t that chooses a name
+// reads it only through spell-cost and activation statics the kernel also
+// applies off the battlefield: a StatCantActivate keyed on the chosen name
+// (CantActNamed) with no other card condition (dirac actForbiddenOff), and
+// statics that do not concern activations; each chooser has at least one
+// such prohibition. Disruptor Flute, Pithing Needle,
+// Sorcerous Spyglass (exp 179). Any other chosen-name reader beside a card
+// activated from off the battlefield keeps the refusal.
+func namedProhibitionsOnly(t *kop.Table) bool {
+	for i := range t.Cards {
+		cd := &t.Cards[i]
+		if n, _ := choosesNameKind(cd); !n {
+			continue
+		}
+		named := false
+		for _, ab := range cd.Abilities {
+			if ab.Kind != kop.AbStatic || ab.Static.Kind != kop.StatCantActivate {
+				continue
+			}
+			if ab.Static.A&kop.CantActNamed == 0 || ab.Static.Filter == 0 || t.Filters[ab.Static.Filter] != (kop.Filter{}) {
+				return false
+			}
+			named = true
+		}
+		if !named {
+			return false // a chooser with no named prohibition reads the name some other way
+		}
+	}
+	return true
+}
+
 // choosesNameKind is choosesName, and whether the choice is over every card's
 // name, lands included (ExtChooseName B = 1 or 2: Sorcerous Spyglass; a
 // mid-resolution NameCard's B = 0, the unrestricted ask, Demonic Consultation).
@@ -149,7 +180,7 @@ func (s dataSet) nameChoices(t *kop.Table, pool []int, id map[int]kop.CardID) er
 		if len(cd.Faces) > 0 {
 			return nameChoiceRefusal(t, cd.Name, "a nameable card has more than one name")
 		}
-		if anyCard && activatesOffBattlefield(cd) {
+		if anyCard && activatesOffBattlefield(cd) && !namedProhibitionsOnly(t) {
 			return nameChoiceRefusal(t, cd.Name, "an any-card name forbids an ability activated from off the battlefield, which the kernel does not model")
 		}
 		if c >= 255 && (anyCard || cd.Types&kop.TLand == 0) {

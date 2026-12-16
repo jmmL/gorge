@@ -11,6 +11,7 @@
   import { blurAfterPointer } from '../lib/pointer';
   import { botPick } from '../lib/botpick.svelte';
   import BotPickTag from './prompts/BotPickTag.svelte';
+  import CombatBar from './CombatBar.svelte';
 
   /**
    * ActionCluster is the ONE action button: gilt, in the
@@ -18,7 +19,10 @@
    * Declare attackers", "Let Rhystic Study resolve"), and "Waiting" while a
    * prompt needs an answer or another seat acts. Above it sit the secondary
    * moves: Undo, Until my turn (the hard skip, offered on an opponent's
-   * turn), End turn (your turn) and Resolve all (a live stack).
+   * turn), End turn (your turn), Resolve all (a live stack) and Concede
+   * (whenever the seat's pending decision offers it; two clicks: arm, then
+   * confirm). Concede also sits in the rail's logbar, but with the rail
+   * hidden behind its edge tab that copy was easy to miss.
    *
    * It posts nothing of its own: every button is the seat state's existing
    * path (passClick, the one-shot runs, postUndo) with the same availability
@@ -40,6 +44,7 @@
   const yours = $derived(turnSide(view, ctx.seat) === 'yours');
   const endTurnAvailable = $derived(passAvailable && yours);
   const skipAvailable = $derived(passAvailable && !yours);
+  const concede = $derived(logic.concedeOption);
   const resolveAllAvailable = $derived(logic.active?.kind === 'priority' && view.stack.length > 0 && passAvailable);
   const runLive = $derived(logic.oneShot !== 'none');
   const prompt = $derived(logic.active !== null && logic.passOption === null);
@@ -53,6 +58,9 @@
   const skipLabel = $derived(view.players.length > 2 ? 'Skip their turn' : 'Until my turn');
   // The paired bot's pick when it would pass here; marked, never pressed.
   const passPick = $derived(logic.passOption !== null && label.passes ? botPick.option(logic.active?.seq, logic.passOption.index) : null);
+
+  // Combat is declared on the board; its commit buttons live here, in place of the pass button.
+  const combat = $derived(logic.active !== null && (logic.active.kind === 'attackers' || logic.active.kind === 'blockers') ? logic.active : null);
 
   async function undo(): Promise<void> {
     if (!undoAllowed) return;
@@ -70,8 +78,18 @@
 </script>
 
 <div class="cluster" data-action-cluster>
-  <div class="secondary">
+  {#if combat}
+    <CombatBar decision={combat} {view} {logic} />
+  {/if}
+  <div class="secondary" class:hidden={combat !== null}>
     {#if passPick}<span class="pass-pick"><BotPickTag pick={passPick} /></span>{/if}
+    {#if concede}
+      {#if logic.confirming}
+        <button type="button" class="concede confirm" data-cluster-concede-confirm disabled={logic.busy} title="Concede this game" onclick={(e) => { logic.confirmConcede(); blurAfterPointer(e); }}>Concede?</button>
+      {:else}
+        <button type="button" class="concede" data-cluster-concede disabled={logic.busy} title="Concede: click again to confirm" onclick={(e) => { logic.click(concede.index); blurAfterPointer(e); }}>Concede</button>
+      {/if}
+    {/if}
     <button type="button" data-cluster-undo disabled={!undoAllowed} title={undoAllowed ? 'Undo my last action' : 'Undo is available only when you are the table’s sole human player'} onclick={(e) => { void undo(); blurAfterPointer(e); }}>Undo</button>
     {#if resolveAllAvailable}
       <button type="button" data-cluster-resolve-all class:on={logic.resolveAll} onclick={(e) => { logic.startResolveAll(view); logic.considerAuto(view); blurAfterPointer(e); }}>Resolve all</button>
@@ -84,6 +102,7 @@
   </div>
   <button
     type="button"
+    class:hidden={combat !== null}
     class="go"
     class:waiting={!label.passes}
     class:advised={passPick !== null}
@@ -111,10 +130,26 @@
     gap: 6px;
     width: min(15rem, 100%);
   }
+  .cluster {
+    position: relative;
+  }
+  .hidden {
+    visibility: hidden;
+  }
   .secondary {
     display: flex;
     justify-content: flex-end;
     gap: 6px;
+  }
+  .secondary button.concede {
+    margin-right: auto;
+    border-color: color-mix(in srgb, var(--danger) 42%, var(--edge-inst));
+    color: color-mix(in srgb, var(--danger) 68%, var(--ink-inst));
+  }
+  .secondary button.concede.confirm {
+    background: var(--danger);
+    color: var(--felt-sunk);
+    font-weight: 600;
   }
   .secondary button {
     padding: 0.2rem 0.6rem;

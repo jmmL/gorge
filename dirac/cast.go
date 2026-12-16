@@ -737,6 +737,9 @@ func (s *State) buildCostPreRaw(k *prep, pre, charge bool) (kop.ManaCost, bool) 
 		if k.gen != nil && k.gen.uses.has(useOffering) && offeringEntry(k, e) {
 			c = s.offeringReduced(k, c) // less the sacrificed permanent's mana cost (CR 702.48c; kw_offering.go)
 		}
+		if k.gen != nil && k.gen.uses.has(useEmerge) && emergeEntry(k, e) {
+			c = s.emergeCost(k, cd) // the emerge cost less the sacrificed creature's mana value (CR 702.119a; kw_emerge.go)
+		}
 		if cd.HasAltAdd && s.bld().altAdd == 1 {
 			c = addCost(c, cd.AltAddCost.Mana)
 		}

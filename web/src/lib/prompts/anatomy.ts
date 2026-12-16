@@ -142,11 +142,11 @@ export function promptAnatomy(d: Decision, view: View): Anatomy {
     }
     case 'attackers':
       title = 'Declare attackers';
-      plain = 'Click your creatures on the board to attack, or pick below.';
+      plain = 'Click your creatures on the board to attack with them; click again to take one back.';
       break;
     case 'blockers':
       title = 'Declare blockers';
-      plain = 'Click one of your creatures to block with it, or pick a pairing below.';
+      plain = 'Click an attacker, then the creature of yours that blocks it. Click a blocker again to remove it.';
       break;
     case 'mulligan': {
       const m = mulliganPhase(d);
