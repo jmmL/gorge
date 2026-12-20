@@ -183,25 +183,28 @@ type genPrep struct {
 	// damage-to-counters conversion does not order like gorge (StallInfect)
 	anyInfect       bool
 	infectStall     bool
-	twoSeatOnly     bool           // a card plays only two seats (stallclass.go prepTwoSeat): StallTwoSeat in a larger game
-	fbStampOwnCost  bool           // a stamped flashback grant beside an own-cost flashback static (kw_fbgrant.go prepFbStamp): StallFbGrantStamp
-	anyAtkTax       bool           // a card has a StatAttackTax static (combat_attacktax.go)
-	anyBlkTax       bool           // a card has a StatBlockTax static (combat_blocktax.go)
-	blkTaxStall     bool           // a block tax beside a part its walk does not model (combat_blocktax.go prepBlkTax): StallBlkTax
-	atkTaxStall     bool           // an attack tax beside a part its walk does not model (combat_attacktax.go prepAtkTax): StallAtkTax
-	chPlOrder       bool           // an as-enters opponent choice beside another object's enters replacement (repl_chooseplayer.go prepChoosePlayer): StallChoosePlayerOrder
-	tokListAdd      bool           // a comma-listed TokenScript$ mint beside a ReplAddToken (repl_toklistadd.go prepTokListAdd): StallTokRewrite
-	anyWitherGrant  bool           // some table part grants kop.KwWither (kw_wither.go); sets anyInfect
-	anyInfectGrant  bool           // some static, override record or ExtKwMark grants infect or toxic (kw_kwmark.go, kw_toxicgrant.go); sets anyInfect
-	anyEvasionGrant bool           // some static or ExtKwMark grants intimidate (kw_kwmark.go); sets anyEvasion
-	anyKwMark       bool           // some program has an ExtKwMark (kw_kwmark.go: the cleanup clear)
-	anyEOTEmb       bool           // some emblem ends at cleanup (kop.Emblem.UntilEOT; kw_protection.go)
-	anyNTEmb        bool           // some emblem ends at its controller's next turn (kop.Emblem.UntilNextTurn; static_effectdelivered.go)
-	anyNTEndEmb     bool           // some emblem ends at its controller's next turn's cleanup (kop.Emblem.UntilEndOfNextTurn; static_emblemdurations.go)
-	anyEmbGrant     bool           // some emblem's Continuous static grants an ability (globalGrantsGen's emblem pass)
-	embObjEv        uint32         // object events (bit per TrigEvent) some emblem trigger listens to (fireEmblemsObj)
-	embCombatEv     uint32         // events (DamageDone, AttackersDeclared, LifeGained, BecomesBlocked, Blocks) some emblem trigger listens to (trig_effectuntileot.go)
-	anyGrant        bool           // some override or static grants an ability
+	twoSeatOnly     bool   // a card plays only two seats (stallclass.go prepTwoSeat): StallTwoSeat in a larger game
+	fbStampOwnCost  bool   // a stamped flashback grant beside an own-cost flashback static (kw_fbgrant.go prepFbStamp): StallFbGrantStamp
+	anyAtkTax       bool   // a card has a StatAttackTax static (combat_attacktax.go)
+	anyBlkTax       bool   // a card has a StatBlockTax static (combat_blocktax.go)
+	blkTaxStall     bool   // a block tax beside a part its walk does not model (combat_blocktax.go prepBlkTax): StallBlkTax
+	atkTaxStall     bool   // an attack tax beside a part its walk does not model (combat_attacktax.go prepAtkTax): StallAtkTax
+	chPlOrder       bool   // an as-enters opponent choice beside another object's enters replacement (repl_chooseplayer.go prepChoosePlayer): StallChoosePlayerOrder
+	tokListAdd      bool   // a comma-listed TokenScript$ mint beside a ReplAddToken (repl_toklistadd.go prepTokListAdd): StallTokRewrite
+	anyWitherGrant  bool   // some table part grants kop.KwWither (kw_wither.go); sets anyInfect
+	anyInfectGrant  bool   // some static, override record or ExtKwMark grants infect or toxic (kw_kwmark.go, kw_toxicgrant.go); sets anyInfect
+	anyEvasionGrant bool   // some static or ExtKwMark grants intimidate (kw_kwmark.go); sets anyEvasion
+	anyKwMark       bool   // some program has an ExtKwMark (kw_kwmark.go: the cleanup clear)
+	anyEOTEmb       bool   // some emblem ends at cleanup (kop.Emblem.UntilEOT; kw_protection.go)
+	anyNTEmb        bool   // some emblem ends at its controller's next turn (kop.Emblem.UntilNextTurn; static_effectdelivered.go)
+	anyNTEndEmb     bool   // some emblem ends at its controller's next turn's cleanup (kop.Emblem.UntilEndOfNextTurn; static_emblemdurations.go)
+	anyEmbGrant     bool   // some emblem's Continuous static grants an ability (globalGrantsGen's emblem pass)
+	embObjEv        uint32 // object events (bit per TrigEvent) some emblem trigger listens to (fireEmblemsObj)
+	embCombatEv     uint32 // events (DamageDone, AttackersDeclared, LifeGained, BecomesBlocked, Blocks) some emblem trigger listens to (trig_effectuntileot.go)
+	anyGrant        bool   // some override or static grants an ability
+	exaltCtr        bool   // some card carries the exalted-counter trigger (kop.Ability.ExaltedTrig; kw_exaltedctr.go): exaltCard/exaltAb name it
+	exaltCard       CardID
+	exaltAb         uint8
 	meleeGrant      bool           // some static grants Melee (kop.Ability.MeleeGrant): slotTriggers places it as gorge's keyword walk does (kw_melee.go)
 	anyWard         bool           // some card has printed ward: abilities get a stack identity (cast.go push; wardedIndex)
 	anyWardGrant    bool           // some Continuous static grants ward {N} (kop.Static.Ward; kw_ward.go)
@@ -280,6 +283,7 @@ type genPrep struct {
 	anyDash         bool           // some card has dash (CardDef.HasDash; kw_dash.go)
 	anySurge        bool           // some card has surge (CardDef.HasSurge; kw_surge.go)
 	anyEvoke        bool           // some card has evoke (CardDef.HasEvoke) or some expression is ExAdamant (kw_evoke.go)
+	anyAdamantC     bool           // some ExAdamant reads {C} spent (kw_adamantcolorless.go)
 	anyCleave       bool           // some card has cleave (CardDef.CleaveAb; kw_cleave.go)
 	anyOverload     bool           // some card has overload (CardDef.HasOverload; kw_overload.go)
 	anyImpending    bool           // some card has impending (CardDef.Impending; kw_impending.go)
@@ -372,6 +376,7 @@ type genPrep struct {
 	anyRemEach      bool           // some OpRepeatEach is over the remembered set (kop.RepeatRemembered): each remembered object's last controller has a cold slot (act_repeatremembered.go)
 	anyRemCtl       bool           // some program reads RefOppNonRemCtrl or is a remembering SacrificeAll, or a remembering sacrifice sits beside a reader (tableReadsRemCtl): each remembered object's last controller has a cold slot (act_repeatremembered.go)
 	anyRemSearcher  bool           // some program is ExtRememberSearcher: the searcher bookkeeping has a cold slot so a declined search takes its count back (zone_remembersearcher.go)
+	anySacModified  bool           // some condition reads a sacrificed object's Card.modified (CondRefMatches RefSacrificed): snapLKI keeps the bit (lki2Modified, zone_lki.go)
 	anySacSub       bool           // some ExRefCount is a Sacrificed$Valid type read (N 1): snapLKI captures the subtype set (value_countheads.go, zone_lki.go)
 	ix              [numMech]uint8 // mechanic -> index in State's ms or mo, by its width; arenaNone (0xFF) when the table does not use it (arenaAssign; arena.go)
 	anyInit         bool           // some program is OpTakeInitiative (act_initiative.go)
@@ -957,6 +962,11 @@ func prepareGen(t *kop.Table, p *prep) *genPrep {
 		}
 		if t.Exprs[i].Kind == kop.ExRefCount && t.Exprs[i].N == 1 {
 			g.anySacSub = true // Sacrificed$Valid Card/creature-type: snapLKI keeps the subtype set
+		}
+	}
+	for i := range t.Conds {
+		if c := &t.Conds[i]; c.Kind == kop.CondRefMatches && c.Ref == kop.RefSacrificed && sacrificedModifiedFilter(&t.Filters[c.F]) {
+			g.anySacModified = true // Lethal Throwdown: snapLKI keeps the modified bit (zone_lki.go)
 		}
 	}
 	prepParadigm(t, g) // kw_paradigm.go: before the ring's Treasure scan
@@ -1781,6 +1791,7 @@ func prepareGen(t *kop.Table, p *prep) *genPrep {
 				}
 			}
 		}
+		prepExaltCtr(g, c, CardID(i)) // kw_exaltedctr.go
 		for j := range c.Abilities {
 			a := &c.Abilities[j]
 			if a.Kind == kop.AbStatic && a.Static.Kind == kop.StatContinuous && a.Static.Grant != 0 {
@@ -1790,6 +1801,25 @@ func prepareGen(t *kop.Table, p *prep) *genPrep {
 					g.grantTrigEv |= 1 << ga.Trig.Event
 					prepGrantTrig(g, ga, pc) // CounterAddedAll is past grantTrigEv's 32 bits
 					g.meleeGrant = g.meleeGrant || ga.MeleeGrant
+				}
+			}
+		}
+		for j := range c.Abilities {
+			a := &c.Abilities[j]
+			if a.Kind != kop.AbStatic || a.Static.Kind != kop.StatOverride || a.Static.Override == 0 || !filterSelfOnly(t, a.Static.Filter) {
+				continue
+			}
+			for _, gi := range t.Overrides[a.Static.Override-1].Grant {
+				// an override static that grants its own source a trigger
+				// (Idol of False Gods' annihilator 2 at eight counters):
+				// the source subscribes for itself, and the listener walk
+				// finds the trigger through the granted abilities
+				// (globalGrants), whose filter gates it
+				if gi != 0 {
+					if ga := &c.Abilities[gi-1]; ga.Kind == kop.AbTriggered {
+						pc.trigMask |= 1 << ga.Trig.Event
+						prepGrantTrig(g, ga, pc)
+					}
 				}
 			}
 		}
@@ -2019,12 +2049,15 @@ func prepareGen(t *kop.Table, p *prep) *genPrep {
 	prepTrigAtk(t, g)       // trig_attackers.go
 	prepBatchPool(t, g)     // trig_batchmembers.go
 	g.anyCopyElect = g.anyCopyElect || p.casualty
-	prepAtkTax(t, g)                 // combat_attacktax.go: after the requirement, Taps and land-type reads it checks
-	prepCantAtkScope(t, g)           // combat_cantattack.go: the CantAttack Target$ scope bits
-	prepBlkTax(t, g)                 // combat_blocktax.go: the same reads
-	prepChoosePlayer(t, g)           // repl_chooseplayer.go
-	prepTokListAdd(t, g)             // repl_toklistadd.go
-	p.gainsOfPair = gainsOfPairOn(t) // static_gainsofpair.go; on prep, not genPrep: the pinned fixed-State inventory is unchanged
+	prepAtkTax(t, g)                       // combat_attacktax.go: after the requirement, Taps and land-type reads it checks
+	prepCantAtkScope(t, g)                 // combat_cantattack.go: the CantAttack Target$ scope bits
+	prepBlkTax(t, g)                       // combat_blocktax.go: the same reads
+	prepChoosePlayer(t, g)                 // repl_chooseplayer.go
+	prepTokListAdd(t, g)                   // repl_toklistadd.go
+	p.gainsOfPair = gainsOfPairOn(t)       // static_gainsofpair.go; on prep, not genPrep: the pinned fixed-State inventory is unchanged
+	p.tapGrantPair = tapGrantPairOn(t)     // kw_tapgrantpair.go
+	p.copyExceptPair = copyExceptPairOn(t) // repl_copyexceptpair.go
+	p.energyKickPair = energyKickPairOn(t) // cost_energypair.go
 	// after prepLandGrant; on prep, not genPrep: the pinned fixed-State inventory is unchanged
 	p.landGrantPair = landGrantPairOn(t, p, g) // static_landgrantpair.go
 	prepCold(g, &p.cold)
@@ -2922,7 +2955,7 @@ const (
 	StallRedirCap      = 185 // a fifth redirect record in one turn (genState.redir; repl_dmgredirect.go)
 	StallExTurn        = 194 // more than maxExTurnQ extra-turn grants pending one turn's cleanup (act_extraturn.go)
 	StallMeld          = 195 // a seventeenth melded permanent at once (maxMeldLinks), or a melded permanent leaving under a Rest in Peace-style graveyard replacement (face_meld.go)
-	NumStall           = 196 // fixed capacity of the reason tables (StallName), not last+1: a new reason takes the next free value below it and registers its name in its own file; at most 255 (reasons are uint8)
+	NumStall           = 197 // fixed capacity of the reason tables (StallName), not last+1: a new reason takes the next free value below it and registers its name in its own file; at most 255 (reasons are uint8)
 )
 
 // StallName is reason r's short name ("" for StallNone).

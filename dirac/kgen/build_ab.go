@@ -425,6 +425,17 @@ func (cb *cardBuilder) target(t lTarget) (kop.TargetSpec, error) {
 			if ts.Filter, err = cb.filter(&g, kop.ZoneBattlefield); err != nil {
 				return ts, err
 			}
+		case f.Players == plOpp && len(f.Clauses) == 1 && f.Clauses[0] == (lClause{Types: tPermanent, Flags: fOther, BasePermanent: true}):
+			// "another target permanent or opponent" (Etched Slith): the
+			// Burning Sun's Avatar walk, its object half any other
+			// permanent (TgfAnyPerm)
+			ts.Kind = kop.TgtAny
+			ts.TFlags |= kop.TgfOppOnly | kop.TgfAnyPerm
+			g := *f
+			g.Players = 0
+			if ts.Filter, err = cb.filter(&g, kop.ZoneBattlefield); err != nil {
+				return ts, err
+			}
 		case f.Players == plBoth && anyOtherTarget(f):
 			// "any other target" (Matoc, Lavamancer; Black Panther, Red
 			// Hulk, the Invasions of Tarkir and Ulgrotha): the "any target"
@@ -716,7 +727,8 @@ func (cb *cardBuilder) ability(a *lAbility) (kop.Ability, error) {
 	var err error
 	if a.Latent {
 		ka.AFlags |= kop.AfLatent
-		ka.MeleeGrant = a.Name == "GrantedMelee" // lower_meleegrant.go
+		ka.MeleeGrant = a.Name == "GrantedMelee"    // lower_meleegrant.go
+		ka.ExaltedTrig = a.Name == "GrantedExalted" // lower_exaltedgrant.go; dirac kw_exaltedctr.go
 		// the dies-return Undying and Persist a Pump grants (an override
 		// record) are layer-6 keyword grants gorge lists by timestamp beside
 		// a static's AddKeyword$ grant (lower_attackkwgrant.go)
@@ -801,6 +813,11 @@ func (cb *cardBuilder) ability(a *lAbility) (kop.Ability, error) {
 		if a.Reduce != nil {
 			if ka.OwnReduce, err = cb.value(*a.Reduce); err != nil {
 				return ka, err
+			}
+			if a.ReduceMana != nil {
+				if ka.OwnReduceMana, err = manaCostOf(*a.ReduceMana); err != nil {
+					return ka, err
+				}
 			}
 		}
 		if a.TurnOnce {

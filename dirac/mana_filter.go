@@ -3243,7 +3243,7 @@ func (fs *filtSearch) visit(k *prep, t *State, funded int, gapUsed bool) bool {
 			if gap {
 				tried[ntried] = sl
 				ntried++
-				free := t.canTapForMana(k, sl)
+				free := t.canTapForMana(k, sl) && !t.restrGrantTap(k, sl)
 				filt := t.filtPaid(k, p, sl)
 
 				if handled, res := fs.gapFreeSpecial(k, t, sl, funded, free, filt); handled {

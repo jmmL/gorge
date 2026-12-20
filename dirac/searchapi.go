@@ -628,7 +628,7 @@ func (s *State) resolvePickKeepsOpen(k *prep, a Action) bool {
 		if in.Op == kop.OpRepeatEach && in.C&kop.RepeatEachOrder != 0 {
 			return r.left > 1 // a RepeatEach order (gorge KChoose, Min=Max=n): the last card closes it (eachOrderAnswer)
 		}
-		if in.C == chooseLibUpTo {
+		if libWindowMode(uint16(in.C)) {
 			// a library window's up-to-B pick (gorge one KChoose, Min 0):
 			// Done, the B-th pick, or the last candidate closes it
 			// (chooseLibAnswer)

@@ -52,7 +52,7 @@ func TestDefinedRefusals(t *testing.T) {
 		}
 	})
 	t.Run("sacrificed state filter", func(t *testing.T) {
-		for _, f := range []string{"Card.modified", "Card.YouCtrl", "Card.tapped", "Card.powerGE3", "Card.counters_GE1_P1P1"} {
+		for _, f := range []string{"Card.YouCtrl", "Card.tapped", "Card.powerGE3", "Card.counters_GE1_P1P1"} {
 			got := kdefRefusals(t, sac, "DB$ Draw | ConditionDefined$ Sacrificed | ConditionPresent$ "+f)
 			kdefWant(t, got, "reads state, not printed characteristics")
 		}

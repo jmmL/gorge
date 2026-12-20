@@ -107,6 +107,7 @@ func (lc *lowerCtx) sameNameT0OtherFilter() (*lFilter, error) {
 const (
 	czaSameNameGrave  = "TargetedCard.Self,Card.NotDefinedTargeted+sharesNameWith Targeted"
 	czaSameNameTokens = "TargetedCard.Self,Card.NotDefinedTargeted+token+sharesNameWith Targeted+ControlledBy TargetedController"
+	czaTargetAndAuras = "TargetedCard.Self,Aura.YouCtrl+AttachedTo Targeted"
 )
 
 // changeZoneAllFilter reads a ChangeZoneAll's ChangeType$, routing the
@@ -117,6 +118,21 @@ func (lc *lowerCtx) changeZoneAllFilter(ps *params) (*lFilter, error) {
 		return lc.sameNameT0CardFilter(ps)
 	case czaSameNameTokens:
 		return lc.sameNameT0TokenFilter(ps)
+	case czaTargetAndAuras:
+		// Essence Reliquary: "return another target permanent you control
+		// and all Auras you control attached to it". gorge's TargetedCard.Self
+		// is the node's own one object target and AttachedTo Targeted reads
+		// attached to that same target, so the sweep is the target itself
+		// (targetedBy: among the resolving ability's targets) or an Aura you
+		// control attached to target 0 (F2AttachedToT0), one simultaneous
+		// battlefield move as gorge's ChangeZoneAll gathers it.
+		if strings.TrimSpace(ps.str("Origin")) != "Battlefield" || lc.ab == nil || len(lc.ab.Targets) != 1 ||
+			lc.ab.Targets[0].F == nil || lc.ab.Targets[0].F.Players != 0 || lc.ab.Targets[0].Zone != zBattlefield {
+			return nil, refuse("ChangeZoneAll %q without one battlefield object target", ct)
+		}
+		lc.attachedTgtOK = true
+		defer func() { lc.attachedTgtOK = false }()
+		return lc.filter("Permanent.targetedBy,Aura.YouCtrl+AttachedTo Targeted")
 	default:
 		if rest, ok := sameNameSweepRest(ct); ok {
 			if strings.TrimSpace(ps.str("Origin")) != "Battlefield" || ps.peek("Defined") != "" {

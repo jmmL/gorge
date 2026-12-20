@@ -579,6 +579,9 @@ func (s *State) fireAttacksGen(k *prep) {
 	if k.gen.grantTrigEv&(1<<kop.TrigAttacks|1<<kop.TrigAttackersDeclared) != 0 {
 		m = s.grantTrigHosts(k, m)
 	}
+	if k.gen.exaltCtr {
+		m = s.exaltCtrHosts(k, m) // kw_exaltedctr.go
+	}
 	if k.gen.gainsTrigEv&(1<<kop.TrigAttacks|1<<kop.TrigAttackersDeclared) != 0 {
 		m = s.gainsTrigHosts(k, m) // trig_gainedtrig.go
 	}

@@ -3,6 +3,8 @@ package kgen
 import (
 	"strconv"
 	"strings"
+
+	"github.com/adams-shaun/gorge/dirac/kop"
 )
 
 // K:Evoke:<cost> (CR 702.74a) and
@@ -100,7 +102,12 @@ func (lc *lowerCtx) adamantValue(rest string) (lValue, error) {
 		return lValue{}, refuse("CastSA>Count$%s arms", rest)
 	}
 	ci := strings.Index("WUBRG", adamantColourLetter(parts[0]))
-	if ci < 0 || adamantColourLetter(parts[0]) == "" {
+	if strings.EqualFold(strings.TrimSpace(parts[0]), "Colorless") && lc.adamantCastTrigger() {
+		// {C} spent (Wumpus Aberration, Drowner of Truth): only the card's own
+		// cast trigger, whose source is the spell itself (kernel
+		// kw_adamantcolorless.go reads the cast's colourless units)
+		ci = kop.AdamantColorless
+	} else if ci < 0 || adamantColourLetter(parts[0]) == "" {
 		return lValue{}, refuse("CastSA>Count$%s colour %q", rest, parts[0])
 	}
 	var arms [2]lValue
@@ -147,6 +154,9 @@ func (lc *lowerCtx) adamantTrigger() *lTrigger {
 		return nil
 	}
 	tr := lc.ab.Trigger
+	if tr.Event == "SpellCast" && lc.adamantCastTrigger() {
+		return tr
+	}
 	if tr.Event != "ETB" || tr.Batch || tr.F == nil || tr.F.Players != 0 || len(tr.F.Clauses) != 1 || tr.F.Clauses[0] != (lClause{Flags: fSelf}) {
 		return nil
 	}
@@ -169,4 +179,16 @@ func adamantColourLetter(s string) string {
 		return "G"
 	}
 	return ""
+}
+
+// adamantCastTrigger reports whether the ability being lowered is the card's
+// own "when you cast this spell" trigger (Mode$ SpellCast | ValidCard$
+// Card.Self): its Adamant intervening-if reads the cast it fires for, bound
+// as the trigger is queued (kernel trig_selfcast.go fireSelfCast).
+func (lc *lowerCtx) adamantCastTrigger() bool {
+	if lc.ab == nil || lc.ab.Trigger == nil || lc.trigBody || lc.ab.Latent {
+		return false
+	}
+	tr := lc.ab.Trigger
+	return tr.Event == "SpellCast" && !tr.Batch && tr.Zone == zNone && tr.F != nil && tr.F.Players == 0 && len(tr.F.Clauses) == 1 && tr.F.Clauses[0] == (lClause{Flags: fSelf})
 }

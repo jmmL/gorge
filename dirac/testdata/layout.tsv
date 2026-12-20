@@ -301,6 +301,7 @@ default	field	genState.retStamp	2
 default	field	genState.entExc	4
 default	field	genState.enterCtr	8
 default	field	genState.entrySelf	1
+default	field	genState.bestowEnt	1
 default	field	genState.tokPT	8
 default	field	genState.dmgBOn	1
 default	field	genState.dmgBn	1
@@ -529,6 +530,9 @@ default	field	genPrep.anyEmbGrant	1
 default	field	genPrep.embObjEv	4
 default	field	genPrep.embCombatEv	4
 default	field	genPrep.anyGrant	1
+default	field	genPrep.exaltCtr	1
+default	field	genPrep.exaltCard	2
+default	field	genPrep.exaltAb	1
 default	field	genPrep.meleeGrant	1
 default	field	genPrep.anyWard	1
 default	field	genPrep.anyWardGrant	1
@@ -607,6 +611,7 @@ default	field	genPrep.anyWarp	1
 default	field	genPrep.anyDash	1
 default	field	genPrep.anySurge	1
 default	field	genPrep.anyEvoke	1
+default	field	genPrep.anyAdamantC	1
 default	field	genPrep.anyCleave	1
 default	field	genPrep.anyOverload	1
 default	field	genPrep.anyImpending	1
@@ -699,6 +704,7 @@ default	field	genPrep.anySuspect	1
 default	field	genPrep.anyRemEach	1
 default	field	genPrep.anyRemCtl	1
 default	field	genPrep.anyRemSearcher	1
+default	field	genPrep.anySacModified	1
 default	field	genPrep.anySacSub	1
 default	field	genPrep.ix	67
 default	field	genPrep.anyInit	1

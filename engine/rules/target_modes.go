@@ -932,6 +932,15 @@ func (e *Engine) AskCopyTargets(id state.ObjID) {
 	if o == nil || !o.IsCopy || !o.CopyMayChooseTarget {
 		return
 	}
+	if o.CastFlags&state.FlagOverloaded != 0 {
+		// Rule: CR 702.96a, CR 707.10. The copy copies the overload choice,
+		// so its "target" reads "each" and it has no target to change (its
+		// resolution takes the each-census, resolveTop). Asking here gave the
+		// copy a target beside that census: Flare of Duplication copying an
+		// overloaded Fangs of Kalonia put and doubled counters twice on the
+		// chosen creature.
+		return
+	}
 	rootDecls, chainDecls := e.copyDeclarationSplit(o)
 	decls := append(rootDecls[:len(rootDecls):len(rootDecls)], chainDecls...)
 	answers := make([][]decision.Option, len(decls))

@@ -1569,6 +1569,8 @@ func (s *State) payAnyTypePips(k *prep, p uint8, cost kop.ManaCost) kop.ManaCost
 		n -= d
 		if d > 0 && k.gen.anyColSpent && c != kop.C {
 			b.e.spc = spcAdd(b.e.spc, c, int(d))
+		} else if d > 0 && k.gen.anyColSpent {
+			s.spentCAdd(int(d)) // kw_adamantcolorless.go
 		}
 	}
 	cost.Generic += n // (no pool unit left: the plain spend reports it)

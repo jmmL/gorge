@@ -338,6 +338,15 @@ const OvCwWord = 4
 // carries the grant onto.
 const OvSpellCarry = 5
 
+// OvSelfClone, in an OpOverride's B field: the override is an as-enters
+// self-Clone mode's exceptions (Corrupted Shapeshifter's "it becomes your
+// choice of a 3/3 creature with flying, ..."). gorge's Clone of the entering
+// card itself folds them into its layer-1 copiable values (events
+// foldCopyExcept), so the kernel keeps them as the permanent's copy
+// exceptions (copy_exceptions.go copyExcAdd): under every layer-7b setter
+// (Kudo, King Among Bears' base 2/2) and inherited by a copy of it.
+const OvSelfClone = 6
+
 // ChooseTypeBasicLand, in a mid-resolution OpChooseType's B field: the ask
 // offers the five basic land types (gorge effChooseType Type$ Basic Land,
 // CR 205.3i) rather than the creature-type vocabulary. The answer is the

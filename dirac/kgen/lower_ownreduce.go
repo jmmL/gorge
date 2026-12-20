@@ -1,6 +1,9 @@
 package kgen
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // lower_ownreduce.go: an activated ability's own ReduceCost$
 // (Channel, battlefield, graveyard). gorge legal_activation.go
@@ -19,13 +22,16 @@ import "strings"
 // (ownReduceCostOffer) and re-prices on the chosen one, a different read
 // from the kernel's single source-relative evaluation. A mana-cost
 // ReduceCost$ (Kami of Jealous Thirst's ReduceCost$ 4 B) is
-// ownManaReduction's shape and refuses.
-func (lc *lowerCtx) ownReduce(ab *lAbility, cost lCost, v string) error {
+// ownManaReduction's shape: ownManaReduce.
+func (lc *lowerCtx) ownReduce(ab *lAbility, cost lCost, v string, ps *params) error {
 	if ab.Kind != akActivated || ab.Latent || ab.Zone != zHand && ab.Zone != zNone && ab.Zone != zBattlefield && ab.Zone != zGraveyard {
 		return refuse("ReduceCost$ outside a printed hand, battlefield or graveyard ability")
 	}
 	if cost.Mana.X || cost.Mana.XX || len(cost.Mana.Hybrid) != 0 {
 		return refuse("ReduceCost$ beside an {X} or hybrid symbol")
+	}
+	if mc, ok := ownReduceManaShape(v); ok {
+		return lc.ownManaReduce(ab, cost, mc, ps)
 	}
 	if lc.svarReadsTarget(strings.TrimLeft(strings.TrimSpace(v), "+-"), 0) {
 		return refuse("ReduceCost$ value reads a target")
@@ -38,6 +44,68 @@ func (lc *lowerCtx) ownReduce(ab *lAbility, cost lCost, v string) error {
 		return nil // gorge: a non-positive literal reduces nothing
 	}
 	ab.Reduce = &val
+	return nil
+}
+
+// ownReduceManaShape parses a ReduceCost$ written as a mana cost ("4 B",
+// "1 U"; gorge legal_activation.go ownReduceManaShape): plain generic and
+// coloured pips only. A number or an SVar name is the generic form.
+func ownReduceManaShape(v string) (manaCost, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return manaCost{}, false
+	}
+	if _, err := strconv.Atoi(v); err == nil {
+		return manaCost{}, false
+	}
+	for _, tok := range strings.Fields(v) {
+		if _, err := strconv.Atoi(tok); err == nil {
+			continue
+		}
+		if len(tok) != 1 || !strings.Contains("WUBRGC", tok) {
+			return manaCost{}, false
+		}
+	}
+	mc, err := parseManaCost(v)
+	if err != nil || mc.X || len(mc.Hybrid) != 0 || len(mc.Twobrid) != 0 || len(mc.Phyrexian) != 0 {
+		return manaCost{}, false
+	}
+	return mc, true
+}
+
+// ownManaReduce lowers an ability's own mana-cost ReduceCost$ (Kami of
+// Jealous Thirst: "costs {4}{B} less to activate if you've drawn three or
+// more cards this turn"). gorge composes it as a colour reduction
+// (statics_costmods.go ownManaReduction: the pips times ReduceAmount$,
+// absent meaning once; each pip takes its matching cost pip, the shortfall
+// and the generic part come off the generic, floored at zero). The kernel
+// applies it before the cost statics (cost_ownreduce.go) where gorge
+// composes the raises first; the two agree whenever the reduction's pips
+// and generic fit inside the printed cost, so any other shape refuses.
+func (lc *lowerCtx) ownManaReduce(ab *lAbility, cost lCost, mc manaCost, ps *params) error {
+	if mc.Generic > cost.Mana.Generic || mc.C > cost.Mana.C {
+		return refuse("mana ReduceCost$ larger than the printed cost")
+	}
+	for i := range mc.Pips {
+		if mc.Pips[i] > cost.Mana.Pips[i] {
+			return refuse("mana ReduceCost$ pip outside the printed cost")
+		}
+	}
+	amt := "1"
+	if a, ok := ps.get("ReduceAmount"); ok {
+		amt = strings.TrimSpace(a)
+	}
+	if lc.svarReadsTarget(amt, 0) {
+		return refuse("ReduceAmount$ reads a target")
+	}
+	val, err := lc.value(amt)
+	if err != nil {
+		return err
+	}
+	if val.Kind == vConst && val.N <= 0 {
+		return nil
+	}
+	ab.Reduce, ab.ReduceMana = &val, &mc
 	return nil
 }
 

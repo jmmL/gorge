@@ -161,6 +161,15 @@ func (s *State) answerDigEnchPlayer(k *prep, r *resCtx, a Action) {
 	s.res.ask = raNone
 	s.g.pre.val = objWord(CodeSeat(a.Source()))
 	s.g.pre.state = preDigEnchPlayerDone
+	if in := &s.prog(k)[r.pc]; in.Op == kop.OpReturn {
+		// a plain return's Enchant:Player Aura (zone_returnauraplayer.go)
+		if s.returnAuraPlayer(k, s.returningObj(in), s.objs[s.g.pre.obj].owner()) {
+			return
+		}
+		s.g.pre = preAsk{}
+		s.continueRes(k, 0)
+		return
+	}
 	if s.rerunMove(k, &s.prog(k)[r.pc]) {
 		return // suspended again at another Aura's choice
 	}

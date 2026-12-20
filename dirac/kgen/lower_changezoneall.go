@@ -197,6 +197,11 @@ func (lc *lowerCtx) playerTargetRange(ps *params, lt *lTarget) error {
 // order (czallAllShuffle).
 const noteAllOrigin = "use all origin zones"
 
+// noteTargetAndAuras marks Essence Reliquary's sweep (the node's own object
+// target and the Auras you control attached to it): its UseAllOriginZones$
+// keeps gorge's sweep over every player, as an unscoped sweep is.
+const noteTargetAndAuras = "the target and the Auras you control attached to it"
+
 // czallParams3 reads the three ChangeZoneAll keys lowers.
 // Every other value or combination refuses by name.
 //
@@ -218,7 +223,7 @@ func (lc *lowerCtx) czallParams3(ps *params, in *lInstr, origin, dest int) error
 		case v != "True":
 			return refuse("ChangeZoneAll UseAllOriginZones$ %q", v)
 		case !ps.is("Shuffle", "True") && in.Obj.Kind == rNone &&
-			ps.m["ValidTgts"] == "" && ps.m["Defined"] == "":
+			(ps.m["ValidTgts"] == "" || in.Note == noteTargetAndAuras) && ps.m["Defined"] == "":
 			// No Shuffle$, no target, no Defined$: gorge's unscoped sweep
 			// already covers every alive player, and the scope flag
 			// changeZoneAllPlayers returns is read only by the shuffle

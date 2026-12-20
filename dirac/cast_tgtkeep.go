@@ -57,7 +57,13 @@ func (s *State) witnessKeepsTargets(k *prep, p uint8, c CardID, o Obj, cost *kop
 	m := f.g.availX
 	f.g.availX = availPlain
 	f.availFor(k, p, &t1)
-	if t1.affords(cost, pipMaskOf(cost), 0) || f.otherSacCensusPlans(k, p, o, cost, &t1) {
+	// a hybrid cost is "cost:hybrid" to the cast planner: the potential
+	// planner prices it and replays its witness, so a plan that sacrifices
+	// the only target is no way to pay it even when the census pays
+	// outright (Strength of the Harvest whose one creature is the Eldrazi
+	// Spawn that pays; potentialWitnessReaches, "witness_unreachable")
+	hybPot := !planned && cost.Hyb[0] != 0 && cost.Hyb[0] != kop.HybTwobrid && !cost.Phyrexian()
+	if !hybPot && (t1.affords(cost, pipMaskOf(cost), 0) || f.otherSacCensusPlans(k, p, o, cost, &t1)) {
 		f.g.availX = m
 		return true // the tier-1 census pays: gorge's payment planner prices the cast outright
 	}

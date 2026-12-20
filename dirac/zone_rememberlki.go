@@ -24,6 +24,9 @@ func (s *State) remLKAdd(k *prep, sl Slot, bits int) {
 		// Sacrificed$CardManaCost: the printed mana value,
 		// the same read gorge's SacrificedInfo.ManaValue captured.
 		pw = s.objMV(k, s.cardAt(sl), s.perms[sl].obj)
+		if s.cpxNoCost(k, sl) {
+			pw = 0 // an embalm or eternalize copy has no mana cost (CR 702.128a/702.129a)
+		}
 		if DebugCountHeads11Off {
 			pw = 0
 		}

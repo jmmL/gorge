@@ -117,6 +117,15 @@ type SacrificedInfo struct {
 	// cleared the live counters -- Zack Fair's self-sacrifice). Nil for the
 	// P/T-only readers the Sacrificed$<Property> heads are.
 	Counters []Counter
+	// Modified records that the object was modified at the instant of the
+	// sacrifice (CR 700.9: it had a counter, was equipped, or was enchanted
+	// by an Aura its controller controlled). The reader runs after the
+	// sacrifice, when the counters are gone and the attachments have left
+	// or fallen off, so "if the modified creature was sacrificed" (Lethal
+	// Throwdown's ConditionDefined$ Sacrificed | ConditionPresent$
+	// Card.modified) must read the snapshot (CR 608.2h). Set by
+	// effects.SacrificedLKI for a battlefield permanent.
+	Modified bool
 	// Types is the object's card types at the instant of the sacrifice (the
 	// Sacrificed$CardTypes head reads the distinct set across the sacrificed
 	// objects). Printed face types here; effects.SacrificedLKI overwrites

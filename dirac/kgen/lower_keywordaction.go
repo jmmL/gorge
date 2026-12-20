@@ -74,6 +74,20 @@ func (lc *lowerCtx) investigate(ps *params) error {
 				return refuse("Investigate Defined$ TargetedController over a slot that is not one object target")
 			}
 			ps.consume("Defined")
+		case "RememberedController":
+			// the controller of the cards the link before remembered, when
+			// that link is the source's controller discarding with
+			// RememberDiscarded$ (Tamiyo Meets the Story Circle's chapter
+			// II): a discarded card is in its owner's graveyard and gorge's
+			// RememberedController reads its owner there (CR 400.3), the
+			// discarder; with nothing discarded the Num$ (Remembered$Amount)
+			// is 0 and no Clue is made either way. Other remembered sets
+			// (Declaration in Stone's exiled creatures) refuse.
+			if n := len(lc.ab.Prog); n == 0 || lc.ab.Prog[n-1].Op != "Discard" || lc.ab.Prog[n-1].Obj.Kind != rYou ||
+				lc.ab.Prog[n-1].Note != noteRememberDiscarded {
+				return refuse("Investigate Defined$ RememberedController not after the controller's remembered discard")
+			}
+			ps.consume("Defined")
 		default:
 			return refuse("Investigate Defined$ %q", d)
 		}

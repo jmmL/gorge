@@ -434,6 +434,10 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 			s.putCounterRemembered(k, in)
 			return true, true
 		}
+		if in.Obj == kop.RefChosen && s.g.nchosen > 1 {
+			s.putCounterChosen(k, in) // ctr_putpickn.go
+			return true, true
+		}
 		return true, false
 	case kop.OpUntap:
 		if in.Obj == kop.RefRemembered && s.g.nrem > 1 {
@@ -843,6 +847,10 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 			s.applyWhileHost(k, sl, int(in.C), e) // filter_combatwords.go
 			break
 		}
+		if in.B.N == kop.OvSelfClone {
+			s.copySelfCloneAdd(k, sl, uint8(in.C+1)) // layer 1 (CR 707.9b): copy_exceptions.go
+			break
+		}
 		if in.B.N == kop.OvChosenColor {
 			s.ovChosenColor(k, sl, int(in.C), e.card, s.ovDurFl(in.A.N)) // static_animatechosen.go
 			break
@@ -877,9 +885,23 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 		if e.kind == seTrigger {
 			tpl = e.trigPl
 		}
+		// gorge mints the reflexive trigger as a delayed registration that
+		// stamps its source's incarnation NOW (apply_delayed.go
+		// SourceIncarnation: src.Incarnation): a source blinked while the
+		// parent waited is the reflexive's own Self, and its Other excludes
+		// it (Voltstorm Angel's "other creatures you control get +1/+1")
+		// A source that has left the battlefield and not come back keeps the
+		// parent's stamp, so the reflexive reads its last known information
+		// as the parent did (Cyclops Superconductor's "damage equal to its
+		// power" after it died pumped by prowess; gorge carries the parent's
+		// source LKI into the reflexive, CR 608.2h).
+		rv := e.srcVer
+		if e.obj != NoObj && s.objs[e.obj].zone == kop.ZoneBattlefield {
+			rv = s.objs[e.obj].ver
+		}
 		for i := 0; i < n; i++ {
 			m := s.npend
-			s.enqueue(e.obj, e.srcVer, e.card, uint8(in.C), e.ctrl, tobj, tpl, amt)
+			s.enqueue(e.obj, rv, e.card, uint8(in.C), e.ctrl, tobj, tpl, amt)
 			if s.npend > m && e.kind == seTrigger && e.defSeat != 0 {
 				// the reflex is the spawner's own: an Attacks trigger's
 				// defending seat rides into the reflexive entry so
@@ -888,6 +910,9 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 			}
 			if biteLKI && s.npend > m {
 				s.pend[m].li = s.snapLKI(tobj) // zone_rememberwrites.go: the captured creature's last known power
+			}
+			if tobj == NoObj && rv == e.srcVer && s.npend > m && s.reflexSrcLKI(e) {
+				s.pend[m].li = e.li // the parent's snapshot of its departed source (CR 608.2h)
 			}
 		}
 	case kop.OpDelayedProgram:
@@ -902,6 +927,10 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 		o := s.delayedRegObj(in.Obj)
 		if s.g.ndp >= maxDProg {
 			s.capFull(StallDProg)
+			break
+		}
+		if in.B.N == kop.DpManyIfExiled {
+			s.delayManyIfExiled(e, in) // trig_delayedsetgrave.go
 			break
 		}
 		if in.B.N == kop.DpMany {
@@ -1776,6 +1805,9 @@ func (s *State) auraEntry(k *prep, o Obj, ctrl uint8) (host Slot, ask, stay bool
 // answered enchant ask. It reports whether the ask is posed.
 func (s *State) returnAura(k *prep, o Obj, host Slot) bool {
 	ctrl := s.objs[o].owner()
+	if k.t.Cards[s.objs[o].card].Enchant.Kind == kop.TgtPlayer {
+		return s.returnAuraPlayer(k, o, ctrl) // zone_returnauraplayer.go
+	}
 	if host == NoSlot {
 		var ask, stay bool
 		if host, ask, stay = s.auraEntry(k, o, ctrl); ask || stay {

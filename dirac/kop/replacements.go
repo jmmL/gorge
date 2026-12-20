@@ -244,6 +244,10 @@ const (
 const (
 	ReplCtrAny    int16 = -1 // every kind
 	ReplCtrAnyYou int16 = -2 // every kind, only counters the source's controller puts (ValidSource$ You: gorge's in-flight counter adder)
+	// ReplCtrEnergyYou: the energy counters the source's controller gets
+	// (ValidPlayer$ You | ValidCounterType$ ENERGY; Izzet Generatorium), a
+	// player counter, never a permanent's: no permanent placement matches it
+	ReplCtrEnergyYou int16 = -3
 )
 
 // ReplAfterEnter (Repl.C of a ReplEntersProgram): gorge asks the program's

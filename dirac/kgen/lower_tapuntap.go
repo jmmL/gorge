@@ -74,7 +74,8 @@ func (lc *lowerCtx) untapAll(ps *params) error {
 // tapped, seat 0's battlefield first). A player ValidTgts$ or Defined$
 // selector scopes the walk to that player's battlefield (gorge
 // allPlayersFor); TapperController$ True gives each card's own controller
-// the tap. RememberTapped$ stays unread.
+// the tap. RememberTapped$ True (B=1) makes the matched cards the
+// remembered set.
 func (lc *lowerCtx) tapAll(ps *params) error {
 	spec := ps.str("ValidCards")
 	if spec == "" {
@@ -85,6 +86,14 @@ func (lc *lowerCtx) tapAll(ps *params) error {
 		return err
 	}
 	in := lInstr{Op: "TapAll", F: f}
+	if v, ok := ps.get("RememberTapped"); ok {
+		// gorge effTapAll: the remembered set is replaced by every card the
+		// walk matched, tapped already or not (kernel act_sweeps.go tapAll)
+		if v != "True" {
+			return refuse("TapAll RememberTapped$ %q", v)
+		}
+		in.B = cst(1)
+	}
 	if d, ok := ps.get("Defined"); ok {
 		r, err := lc.defined(d)
 		if err != nil {

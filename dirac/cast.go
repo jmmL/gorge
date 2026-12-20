@@ -29,6 +29,9 @@ func (s *State) beginCast(k *prep, o Obj, mode uint8, tgt uint8) {
 	}
 	s.clearPaidN(o)
 	s.clearKickAlt(o)
+	if k.gen != nil && k.gen.anyAdamantC {
+		s.spentCClear(o) // kw_adamantcolorless.go
+	}
 	if sel := kickAltSelOf(tgt); sel != 0 {
 		s.setKickAlt(o, sel) // the two-alternative Kicker's selection: the byte the kicked N filters, Count$TimesKicked and the build's pricing read (kw_kickalt.go)
 	}
@@ -1448,6 +1451,7 @@ func (s *State) pipOptions(k *prep, d *Decision) bool {
 		s.addDeferredUnits(k, e.ctrl, &av) // mana_deferred.go
 	}
 	s.addPipTapsDefer(k, e, &av)
+	s.widenPipCtrSecond(k, e.ctrl, &av)
 	d.Kind, d.Sub, d.Player = DkChoose, ChGenPip, e.ctrl
 	if cost.Hyb[0] == kop.HybTwobrid {
 		s.pipOptionsTb(k, d, cost, &av)

@@ -483,6 +483,8 @@ const CtrEyestalk CounterKind = 157
 func init() { CtrXNames[CtrEyestalk-CtrCharge] = "EYESTALK" }
 
 // ctr Exalted (dirac/manifest/CounterKind/CtrExalted)
+//
+// CtrExalted: an exalted counter (CR 122.1b): each one is an instance of exalted on its permanent (CR 702.83a), one granted-exalted trigger per counter when a creature its controller controls attacks alone (gorge derives a keyword per counter; rules/melee.go). Emissary of Soulfire. dirac/kw_exaltedctr.go.
 const CtrExalted CounterKind = 158
 
 func init() { CtrXNames[CtrExalted-CtrCharge] = "Exalted" }
@@ -1029,6 +1031,8 @@ const ExTotalOppPoisonCounters ExprKind = 90
 const ExCommanderCastFromCommandZone ExprKind = 91
 
 // count CountersRemovedThisTurn (dirac/manifest/ExprKind/ExCountersRemovedThisTurn)
+//
+// ExCountersRemovedThisTurn: the energy the reading controller paid or lost this turn (gorge Count$CountersRemovedThisTurn ENERGY You, rules host_turn_ledger.go: every negative energy PlayerCounterChange since the last TurnChange; CR 122.1, 107.14). kgen lowers the ENERGY You form only. Izzet Generatorium's activation gate. dirac/value_energypaid.go.
 const ExCountersRemovedThisTurn ExprKind = 92
 
 // count EachSpentToCast (dirac/manifest/ExprKind/ExEachSpentToCast)

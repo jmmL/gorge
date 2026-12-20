@@ -190,6 +190,9 @@ func (lc *lowerCtx) delayedRemember(ro string, exec *cards.SA) (lRef, error) {
 				}
 			}
 		}
+		if lc.ab.Kind == akSpell && lc.rememberedFromDig() && lc.digSetDelayedGrave(exec) {
+			lc.delayedSetGrave = true // the DpMany program carries it (lower_delayedsetgrave.go)
+		}
 		if lc.czForgetSet {
 			// a ChangeZoneAll ForgetOtherRemembered$ leaves a many-object
 			// set (Random Encounter's milled creatures): the kernel's

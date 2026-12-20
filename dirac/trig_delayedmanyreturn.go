@@ -46,6 +46,10 @@ func (s *State) returnDelayedMany(k *prep, in *kop.Instr) bool {
 	if s.returnRemembered(k, in) {
 		return true
 	}
+	if kop.Zone(in.C&7) == kop.ZoneGraveyard {
+		s.keepMovedToGrave() // the moved cards are the remembered set the body's count reads (trig_delayedsetgrave.go)
+		return false
+	}
 	s.g.nrem, s.g.remCnt = 0, 0
 	return false
 }

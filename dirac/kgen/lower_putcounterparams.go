@@ -18,8 +18,12 @@ const notePutRememberPut = "remember put"
 // counters through the ordinary CounterChange. ChoiceTitle$ is the prompt
 // only. Every shape beside the bare Min 1 / Max 1 controller pick refuses.
 func (lc *lowerCtx) putCounterChoices(ps *params) error {
+	upTo := ps.str("MinChoiceAmount") == "0" && ps.str("ChoiceAmount") != ""
 	for _, k := range []string{"ValidTgts", "MinChoiceAmount", "ChoiceAmount", "ForColor",
 		"CounterTypes", "RememberPut", "RememberAmount", "CounterNumPerDefined", "Optional"} {
+		if upTo && (k == "MinChoiceAmount" || k == "ChoiceAmount") {
+			continue // the up-to-N pick below
+		}
 		if _, ok := ps.m[k]; ok {
 			return refuse("PutCounter Choices$ with %s$", k)
 		}
@@ -101,6 +105,24 @@ func (lc *lowerCtx) putCounterChoices(ps *params) error {
 		ps.consume("RememberCards")
 	}
 	ps.consume("Choices", "ChoiceTitle")
+	if upTo {
+		// ChoiceAmount$ N with MinChoiceAmount$ 0 (Suppression Ray's "choose
+		// up to that many creatures"): gorge's KChoose Min 0 / Max N over the
+		// pool, the kernel's counted pick with Done; B=4 keeps gorge's
+		// counter_pick rules (no ask for fewer than two candidates or a zero
+		// count: the first N are taken; dirac/ctr_putpickn.go)
+		if chooser.Kind != rYou {
+			return refuse("PutCounter Choices$ up-to pick by another chooser")
+		}
+		ps.consume("MinChoiceAmount")
+		m, err := lc.amount(ps, "ChoiceAmount", 1)
+		if err != nil {
+			return err
+		}
+		lc.emit(lInstr{Op: "ChooseCard", Obj: chooser, F: f, C: zBattlefield, A: m, B: cst(4), CS: "AmountOpt"})
+		lc.emit(put)
+		return nil
+	}
 	lc.emit(lInstr{Op: "ChooseCard", Obj: chooser, F: f, C: zBattlefield, CS: "PutCounterPick"})
 	lc.emit(put)
 	return nil

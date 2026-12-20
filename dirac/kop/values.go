@@ -453,6 +453,12 @@ const ExAdamant ExprKind = 244
 // its spend, CR 400.7), never Adamant's departure snapshot.
 const AdamantLiveRead = 1 << 5
 
+// AdamantColorless is the colour index (bits 0-2 of an ExAdamant's N) for
+// {C} spent (Count$Adamant_<n>.Colorless: Wumpus Aberration, Drowner of
+// Truth), lowered only on the card's own cast trigger; the kernel tallies the
+// cast's colourless units per object (kw_adamantcolorless.go).
+const AdamantColorless = 5
+
 // ExExiledWithN: the cards exiled with the reading source, counted over every
 // seat's exile zone (gorge exiledWithSet; Count$ExiledWith$Amount).
 const ExExiledWithN ExprKind = 246

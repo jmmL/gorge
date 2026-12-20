@@ -376,7 +376,7 @@ func (s *State) ctrStall() { s.capFull(StallCounters) }
 // tick for a keyword counter (CR 122.1b; gorge stampKeywordCounter ticks
 // Game.Clock for it and for no other kind), 0 for the rest.
 func (s *State) kwStamp(c int) uint16 {
-	if ctrKindKw(uint16(c)) == 0 {
+	if ctrKindKw(uint16(c)) == 0 && c != int(kop.CtrExalted) { // an exalted counter's grant is a trigger, not a KwMask bit (kw_exaltedctr.go)
 		return 0
 	}
 	return s.tick()

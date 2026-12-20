@@ -1,6 +1,10 @@
 package kgen
 
-import "github.com/adams-shaun/gorge/dirac/kop"
+import (
+	"strings"
+
+	"github.com/adams-shaun/gorge/dirac/kop"
+)
 
 // optionalMoveShape reports whether a known-origin ChangeZone Optional$ True
 // move is one an OpMayAsk guard mirrors exactly, and which guard:
@@ -28,6 +32,12 @@ func (lc *lowerCtx) optionalMoveShape(obj lRef, origin int, in lInstr, override 
 	case obj.Kind == rRemembered && origin == zLibrary && in.Op == "Return" && in.C == zBattlefield && in.CS == "from=Library":
 		return kop.MayGuardMoveRemembered, lc.afterOneCardPeek()
 	case obj.Kind == rRemembered && origin == zExile && in.Op == "Return" && in.C == zBattlefield && in.CS == "Remember|ForgetOther|from=Exile":
+		return kop.MayGuardMoveRemembered, true
+	case obj.Kind == rChosen && origin == zLibrary && in.Op == "Return" && in.C == zBattlefield && strings.HasSuffix(in.CS, "from=Library"):
+		// "you may put it onto the battlefield tapped" over the card a
+		// ChooseCard just picked from the looked-at library cards (Planar
+		// Genesis): the guard is the chosen card's existence where it lies,
+		// as the remembered Peek's arm
 		return kop.MayGuardMoveRemembered, true
 	case obj.Kind == rImprinted && origin == zExile && in.Op == "Bounce" && in.C == 0 && in.CS == "from=Exile":
 		// "you may put that card into your hand" over the card the Dig just

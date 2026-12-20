@@ -17,7 +17,11 @@ import "github.com/adams-shaun/gorge/dirac/kop"
 // apply: the player counters have no kop.CounterKind. A plus beside an
 // Innkeeper's Talent doubler asks gorge for the CR 616.1 order and the kernel
 // has no such ask, so that game stalls instead of guessing.
-func (s *State) plusPlayerCtr(k *prep, p uint8, n int) int {
+//
+// energy marks an energy gain: Izzet Generatorium's line (Repl.C
+// kop.ReplCtrEnergyYou) adds its plus to the energy its controller gets, and
+// to nothing else.
+func (s *State) plusPlayerCtr(k *prep, p uint8, n int, energy bool) int {
 	g := k.gen
 	if g == nil || n <= 0 || g.anyRepl&rbCtrOn == 0 {
 		return n
@@ -37,6 +41,13 @@ func (s *State) plusPlayerCtr(k *prep, p uint8, n int) int {
 			for i := range cd.Abilities {
 				a := &cd.Abilities[i]
 				if a.Kind != kop.AbReplacement || a.Repl.Kind != kop.ReplAddCountersOn || a.Repl.C >= 0 {
+					continue
+				}
+				if a.Repl.C == kop.ReplCtrEnergyYou {
+					if energy && p == lc {
+						plus += int(a.Repl.A)
+						plusN++
+					}
 					continue
 				}
 				if s.ctrKindMatch(a, -1, lc) && s.castTargetsPlayerRead(k, a.Repl.Filter, p, lc) { // repl_addcounter.go, trig_qualifiers.go

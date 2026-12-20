@@ -240,6 +240,15 @@ type TriggerContext struct {
 	// the capture). The Mighty Thor's "exile up to one target, then return
 	// that card" with no target returns nothing. Resolve sets it for its walk.
 	RememberWriterAbove bool
+	// CaptureForgotten marks a resolution whose ForgetOtherRemembered$ link
+	// cleared the remembered list (forgetOther): the capture's seeded
+	// occurrences went with it, so what is remembered afterwards is the
+	// body's own memory and rememberedExcludingCapture keeps it whole. Glimpse
+	// the Impossible's end-step trigger puts the still-exiled cards into the
+	// graveyard with RememberChanged$ + ForgetOtherRemembered$ and makes a
+	// token for each (Remembered$Amount): the moved cards equal the delayed
+	// capture, and subtracting it made no tokens.
+	CaptureForgotten bool
 	// Reflexive marks a CR 603.12 reflexive triggered ability ("When you do,
 	// ...") minted by effImmediateTrigger through Host.QueueReflexiveTrigger.
 	// Its stack object's Remembered is the instance's OWN remembered set --

@@ -86,7 +86,7 @@ func (lc *lowerCtx) copyNamedCard(ps *params, raw string) (*namedCopy, error) {
 	// no characteristic-defining ability to differ between the engines. Other
 	// permanents (Giant Badger, Tarmogoyf, a planeswalker's token) refuse until
 	// each is played against gorge.
-	if !c.Faces[0].IsLand() {
+	if !c.Faces[0].IsLand() && !namedCopyCreatures[cards.NormalizeName(name)] {
 		return nil, refuse("CopyPermanent DefinedName$ %q: the named card is not a land", name)
 	}
 	key := copyCardKey + c.Faces[0].Name
@@ -98,4 +98,13 @@ func (lc *lowerCtx) copyNamedCard(ps *params, raw string) (*namedCopy, error) {
 		return nil, refuse("CopyPermanent DefinedName$ %q: the named card makes tokens", name)
 	}
 	return &namedCopy{key: key, found: true}, nil
+}
+
+// namedCopyCreatures are the non-land cards a CopyPermanent DefinedName$ may
+// copy, each played against gorge: a vanilla-shaped creature face with no
+// as-enters choice and no characteristic-defining ability. Spellgorger Weird
+// (Ral and the Implicit Maze's chapter III token) is a 2/2 whose one trigger
+// puts a +1/+1 counter on it whenever you cast a noncreature spell.
+var namedCopyCreatures = map[string]bool{
+	cards.NormalizeName("Spellgorger Weird"): true,
 }

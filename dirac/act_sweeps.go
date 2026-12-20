@@ -180,8 +180,14 @@ func (s *State) tapAll(k *prep, in *kop.Instr) {
 	cnt := s.sweepHits(k, in.F, &ord)
 	tb := s.tapBatchOpen(k) // one TapAll resolution is one tapping action (trig_tapall.go)
 	defer s.tapBatchClose(tb)
+	if in.B.N == 1 {
+		s.g.nrem, s.g.remCnt = 0, 0 // RememberTapped$: the matched cards replace the set (gorge effTapAll)
+	}
 	for _, sl := range ord[:cnt] {
 		p := &s.perms[sl]
+		if in.B.N == 1 && (only == 255 || p.ctrl == only) {
+			s.remember(p.obj) // tapped already or not, every matched card
+		}
 		if p.flags&pfTapped != 0 || only != 255 && p.ctrl != only {
 			continue
 		}

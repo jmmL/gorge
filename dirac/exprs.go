@@ -202,7 +202,10 @@ func (s *State) evalV(k *prep, v kop.ValueRef, ctx evalCtx) int {
 		return int(s.pl[ctx.ctrl].lifeGained)
 	case kop.VSelfPower, kop.VSelfToughness:
 		pw, t := s.objPT(k, ctx.src, ctx.srcSl)
-		if ctx.srcSl == NoSlot && e != nil && e.kind != seSpell && ctx.src == e.obj && ctx.src != NoObj {
+		// N 1: a reflexive trigger its source's own leaves trigger minted
+		// reads the card where it is now (gorge binds no departure snapshot
+		// to it; kgen lowerCtx.reflexLeft)
+		if ctx.srcSl == NoSlot && e != nil && e.kind != seSpell && ctx.src == e.obj && ctx.src != NoObj && v.N == 0 {
 			pw, t = s.selfPTLKI(k, e, pw, t)
 		}
 		if v.K == kop.VSelfPower {
@@ -547,7 +550,15 @@ func (s *State) expr(k *prep, i int16, ctx evalCtx) int {
 	case kop.ExAttackedThisTurn:
 		v = int(s.g.attacked[ctx.ctrl])
 	case kop.ExPowerOf, kop.ExToughnessOf:
-		pw, t := s.refPT(k, x.Ref, ctx)
+		var pw, t int
+		if x.Ref == kop.RefSelf && x.N == 2 {
+			// a Mentor target's bound (kgen lower_mentor.go): gorge
+			// mentorAdmits reads the source's power where it is now, never
+			// its last known power
+			pw, t = s.objPT(k, ctx.src, ctx.srcSl)
+		} else {
+			pw, t = s.refPT(k, x.Ref, ctx)
+		}
 		v = pw
 		if x.Kind == kop.ExToughnessOf {
 			v = t

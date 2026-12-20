@@ -139,6 +139,9 @@ func (ic *instrCtx) opOverride() error {
 	if _, ok := fl["enterWith"]; ok {
 		ki.B = kop.Const(kop.OvEnterWith)
 	}
+	if _, ok := fl["selfClone"]; ok {
+		ki.B = kop.Const(kop.OvSelfClone) // the entering card's own layer-1 copy exceptions (dirac/copy_exceptions.go)
+	}
 	if _, ok := fl["spellCarry"]; ok {
 		// a static SpellCast rider's timed Animate of the triggering spell:
 		// stamp the spell entry and apply the record as the permanent enters
@@ -212,6 +215,9 @@ func (ic *instrCtx) opDelayedTrigger() error {
 	}
 	if in.Op == "DelayedTrigger" && in.B.Kind == vConst && in.B.N == 3 {
 		ki.B = kop.Const(kop.DpMany) // a many-object remembered set (dirac/trig_delayedmany.go)
+	}
+	if in.Op == "DelayedTrigger" && in.B.Kind == vConst && in.B.N == kop.DpManyIfExiled {
+		ki.B = kop.Const(kop.DpManyIfExiled) // gated on the set still exiled (dirac/trig_delayedsetgrave.go)
 	}
 	if in.Op == "DelayedTrigger" && in.B.Kind == vConst && in.B.N == 2 {
 		ki.B = kop.Const(kop.DpTrack) // Decayed's incarnation-tracked promise (dirac/kw_decayed.go)

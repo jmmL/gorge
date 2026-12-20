@@ -47,7 +47,11 @@ func (s *State) fireSelfCast(k *prep, e *stackEntry) {
 		}
 		l := trigListener{obj: e.obj, sl: NoSlot, ctrl: e.ctrl, card: e.card, ab: uint8(i)}
 		if k.gen != nil {
+			np := s.npend
 			s.castTrigGen(k, l, a, e) // the SpellCast arms (Whose, turn, Nth, TargetsValid$), then queueTrig
+			if k.gen.anyEvoke {
+				s.bindSelfCastAdamant(k, e, np) // an Adamant intervening-if's cast-time count (kw_adamantcolorless.go)
+			}
 			continue
 		}
 		if !whoseOK(t.Whose, e.ctrl, e.ctrl) {

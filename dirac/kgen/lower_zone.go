@@ -942,7 +942,7 @@ func (lc *lowerCtx) changeZoneMove(ps *params) error {
 			in.CS = strings.TrimPrefix(in.CS+"|AttachTo", "|")
 		}
 	case zGraveyard:
-		if !lc.exileGraveTargetOK(ps, exileGraveShape{origin, obj, override, counterKind, self, underOpp, transformed, lki}) {
+		if !lc.exileGraveTargetOK(ps, exileGraveShape{origin, obj, override, counterKind, self, underOpp, transformed, lki}) && !lc.setGraveMove(origin, obj) {
 			return refuse("ChangeZone to graveyard")
 		}
 		in.Op = "Return"
@@ -1335,6 +1335,15 @@ func (lc *lowerCtx) changeZoneAllSweep(ps *params) error {
 	if strings.TrimSpace(ps.str("Origin")) == "Graveyard,Library" {
 		return lc.originGraveLibrary(ps) // lower_gravelibsweep.go
 	}
+	ownObjTgt := false
+	if ps.str("ChangeType") == czaTargetAndAuras && ps.peek("ValidTgts") != "" {
+		// Essence Reliquary declares its one object target here, ahead of
+		// the ChangeType$ that reads it (lower_filterreferents.go)
+		if _, err := lc.objOrTarget(ps, "", zBattlefield); err != nil {
+			return err
+		}
+		ownObjTgt = true
+	}
 	lc.exwOK = true // a ChangeZoneAll sweep is a resolution-time mover: ExiledWithSource reads the resolving source
 	f, err := lc.changeZoneAllFilter(ps)
 	lc.exwOK = false
@@ -1366,7 +1375,7 @@ func (lc *lowerCtx) changeZoneAllSweep(ps *params) error {
 		from = "Graveyard,Exile"
 	}
 	in := lInstr{Op: "ChangeZoneAll", F: f, C: dest, CS: "from=" + from}
-	if vt, ok := ps.get("ValidTgts"); ok {
+	if vt, ok := ps.get("ValidTgts"); ok && !ownObjTgt {
 		pf, err := lc.filter(vt)
 		if err != nil {
 			return err
@@ -1381,6 +1390,8 @@ func (lc *lowerCtx) changeZoneAllSweep(ps *params) error {
 		t := lc.addTarget(lt)
 		in.Obj = lRef{Kind: rTarget, N: t}
 		in.Note = "only the target player's zone"
+	} else if ownObjTgt {
+		in.Note = noteTargetAndAuras
 	} else if err := lc.czallDefinedScope(ps, &in); err != nil { // lower_czalldefined.go
 		return err
 	}
@@ -2054,6 +2065,12 @@ func (lc *lowerCtx) chooseCard(ps *params) error {
 		// library pick (Hew the Entwood).
 		return lc.chooseLibraryUpTo(ps, f, maxV)
 	}
+	if !optional && zone == zLibrary && maxV.isConst() && maxV.N == 1 && !each && !atRandom {
+		// Mandatory$ True, Amount$ 1: exactly one of the looked-at cards
+		// (Planar Genesis): gorge's KChoose Min = Max = 1 over the
+		// remembered library cards, the Peek's window with no Done
+		return lc.chooseLibraryWindow(ps, f, maxV, "LibraryOne")
+	}
 	mode = chooseCardMode(optional, each, atRandom, minZero, maxV, mode)
 	if optional && !optionalPickZone(zone) {
 		return refuse("optional ChooseCard")
@@ -2371,6 +2388,13 @@ func chooseCardChooserPool(lc *lowerCtx, ps *params, v string, targeted bool) (p
 // of the chooser's own library and an IsRemembered choice filter; anything
 // else refuses.
 func (lc *lowerCtx) chooseLibraryUpTo(ps *params, f *lFilter, maxV lValue) error {
+	return lc.chooseLibraryWindow(ps, f, maxV, "LibraryUpTo")
+}
+
+// chooseLibraryWindow is chooseLibraryUpTo with the instruction's mode
+// word: LibraryUpTo (Min 0, a Done beside the cards) or LibraryOne (the
+// mandatory single pick, kernel chooseLibOne).
+func (lc *lowerCtx) chooseLibraryWindow(ps *params, f *lFilter, maxV lValue, mode string) error {
 	if d := ps.str("Defined"); d != "" && d != "You" {
 		return refuse("optional ChooseCard Defined$ %q from the library", d)
 	}
@@ -2399,7 +2423,11 @@ func (lc *lowerCtx) chooseLibraryUpTo(ps *params, f *lFilter, maxV lValue) error
 		// it, so the window can over-count: Hew the Entwood)
 	}
 	ps.consume("ChoiceTitle")
-	lc.emit(lInstr{Op: "ChooseCard", Obj: lRef{Kind: rYou}, F: g, C: zLibrary, A: pk.A, B: maxV, CS: "LibraryUpTo", Note: "up to B of the Peek's top A cards"})
+	note := "up to B of the Peek's top A cards"
+	if mode == "LibraryOne" {
+		note = "exactly one of the Peek's top A cards"
+	}
+	lc.emit(lInstr{Op: "ChooseCard", Obj: lRef{Kind: rYou}, F: g, C: zLibrary, A: pk.A, B: maxV, CS: mode, Note: note})
 	return nil
 }
 
@@ -4662,6 +4690,10 @@ func (lc *lowerCtx) delayedTrigger(ps *params) error {
 		if obj, err = lc.delayedRemember(ro, exec); err != nil {
 			return err
 		}
+		if lc.delayedSetGrave {
+			ps.str("PresentZone") // read by digSetDelayedGrave: the DpManyIfExiled gate
+			ps.str("IsPresent")
+		}
 		if obj.Kind == rRemembered && lc.delayedAllSet() {
 			// the set is a ChangeZoneAll sweep's changed objects (Laezel's
 			// Acrobatics'): the same DpMany program, for the one shape it
@@ -4807,6 +4839,9 @@ func (lc *lowerCtx) immediateTrigger(ps *params) error {
 	if err != nil {
 		return err
 	}
+	savedLeft := lc.reflexLeft
+	lc.reflexLeft = lc.selfLeavesBody()
+	defer func() { lc.reflexLeft = savedLeft }()
 	savedSpawn := lc.spawnDmg
 	lc.spawnDmg = spawnDamagedOpp(lc.ab) // lower_filterwords.go
 	savedAtk := lc.spawnAtk

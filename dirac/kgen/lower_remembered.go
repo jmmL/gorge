@@ -349,6 +349,9 @@ func kremWrites(in lInstr) bool {
 	if in.Op == "Amass" && in.B.N != 0 { // RememberAmass$ (B.N bit 15; gorge effects/amass.go PKRememberAmass)
 		return true
 	}
+	if in.Op == "TapAll" && in.B.isConst() && in.B.N == 1 { // RememberTapped$
+		return true
+	}
 	if in.Op == "Seek" && in.C&1 != 0 { // RememberFound$
 		return true
 	}

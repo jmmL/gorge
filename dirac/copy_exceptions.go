@@ -47,7 +47,7 @@ func (s *State) copyExcAdd(k *prep, sl, src Slot, idx uint8) {
 	}
 	if src != NoSlot && s.fxM.has(src) {
 		for i := 0; i < int(s.g.nfx); i++ {
-			if r := s.g.fx[i]; r.sl == src && r.kind == fxCopyExc {
+			if r := s.g.fx[i]; r.sl == src && r.kind == fxCopyExc && r.r.fl&cxSelfClone == 0 {
 				s.copyExcPush(sl, r.r.idx)
 			}
 		}
@@ -57,6 +57,35 @@ func (s *State) copyExcAdd(k *prep, sl, src Slot, idx uint8) {
 	}
 	if s.fxM.has(sl) {
 		s.perms[sl].ovr.kw |= s.copyExcKw(k, sl)
+	}
+}
+
+// cxSelfClone, in a fxCopyExc record's r.fl, marks an as-enters self-Clone
+// mode's exceptions (OvSelfClone): gorge's copy of the permanent does not
+// take them (Copycrook copying Corrupted Shapeshifter is a 0/0 while it
+// answers its own mode ask), so copyExcAdd leaves them out of a template's.
+const cxSelfClone uint8 = 1
+
+// copySelfCloneAdd adds slot sl's as-enters self-Clone mode (override idx,
+// index + 1) as a copy exception its copies do not inherit.
+func (s *State) copySelfCloneAdd(k *prep, sl Slot, idx uint8) {
+	if s.fxM.has(sl) {
+		// gorge's Clone Defined$ Self copies the carrier's own face: a copy
+		// that took the mode ask from its template (Copycrook copying
+		// Corrupted Shapeshifter) sheds its own exceptions and grants (the
+		// Rogue type, the connive trigger), as a newer copy layer covers them
+		kw := s.copyExcKw(k, sl)
+		s.dropFx(func(i int) bool {
+			r := &s.g.fx[i]
+			return r.sl == sl && r.kind == fxCopyExc
+		})
+		s.dropCopyGrants(sl)
+		s.perms[sl].ovr.kw &^= kw
+	}
+	n := s.g.nfx
+	s.copyExcAdd(k, sl, NoSlot, idx)
+	if s.g.nfx > n {
+		s.g.fx[s.g.nfx-1].r.fl |= cxSelfClone
 	}
 }
 
@@ -277,6 +306,10 @@ func copyExcOf(in *kop.Instr) int16 {
 		return in.C >> 1
 	case kop.OpCopySpell:
 		return in.B.N // NonLegendary$ (copy_spellnonlegendary.go)
+	case kop.OpOverride:
+		if in.B.K == kop.VConst && in.B.N == kop.OvSelfClone {
+			return in.C + 1 // an as-enters self-Clone mode (Corrupted Shapeshifter)
+		}
 	}
 	return 0
 }

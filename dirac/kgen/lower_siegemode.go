@@ -151,7 +151,7 @@ func (lc *lowerCtx) etbSelfCloneChoice(node, sa *cards.SA, other bool, cond *lCo
 		idx := len(lc.out.overrides)
 		lc.out.overrides = append(lc.out.overrides, exc)
 		lc.emit(lInstr{Op: "Branch", C: i, Skip: 1})
-		lc.emit(lInstr{Op: "Override", Obj: lRef{Kind: rReplaced}, C: idx, CS: "Permanent", Note: "the chosen self-Clone mode"})
+		lc.emit(lInstr{Op: "Override", Obj: lRef{Kind: rReplaced}, C: idx, CS: "Permanent|selfClone", Note: "the chosen self-Clone mode"})
 	}
 	return nil
 }

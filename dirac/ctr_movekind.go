@@ -16,9 +16,12 @@ import "github.com/adams-shaun/gorge/dirac/kop"
 // moveKinds writes to out the counter kinds of the permanent at sl that
 // gorge's counterKinds() walks with a positive count, in ascending kind
 // order: the Class level and the other non-kinds heldKinds can carry are
-// excluded by IsCounterKind, and the regeneration shield is
+// excluded by IsCounterKind. The regeneration shield is
 // state.InternalCounterMarker, no counter (CR 122.1) that an every-kind
-// move names. CtrOther is the kernel's no-slot filler: gorge's counterKinds
+// move names, but the kernel keeps it outside the counters (pfRegen,
+// repl_regenerate.go): CtrShield is the real shield counter (CR 122.1c,
+// gorge "SHIELD"), which moves like any other (Nesting Grounds moving a
+// shield counter off a Plains). CtrOther is the kernel's no-slot filler: gorge's counterKinds
 // would name such a kind, but kgen refuses a put of a kind it cannot map
 // (kgen/build.go, counterKind), so no kernel code ever holds counters there
 // and the skip (the ctr_removeany.go / ctr_addorremove.go convention) can
@@ -28,7 +31,7 @@ func (s *State) moveKinds(sl Slot, out *ctrHeld) int {
 	var held ctrHeld
 	p := &s.perms[sl]
 	for _, c := range held[:p.heldKinds(s, &held)] {
-		if !kop.IsCounterKind(int(c)) || c == uint16(kop.CtrOther) || c == uint16(kop.CtrShield) {
+		if !kop.IsCounterKind(int(c)) || c == uint16(kop.CtrOther) {
 			continue
 		}
 		if p.ctrN(s, int(c)) > 0 {

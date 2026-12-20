@@ -157,6 +157,8 @@ func (s *State) exprCold(k *prep, x *kop.Expr, ctx evalCtx) int {
 		return s.ctrAdded(k, x, ctx) // ctr_addedthisturn.go
 	case kop.ExLowestLife:
 		return s.lowestLife() // value_lowestlife.go
+	case kop.ExCountersRemovedThisTurn:
+		return int(s.pl[ctx.ctrl].enPaid) // value_energypaid.go
 	case kop.ExLifeLostThisTurn:
 		return s.lifeLostOf(k, x.Ref, ctx) // value_lifelost.go
 	case kop.ExLifeLostLastTurn:

@@ -52,6 +52,9 @@ func (ic *instrCtx) opTapAll() error {
 	ki := &ic.ki
 	in := &ic.in
 	ki.Op, ki.C = kop.OpTapAll, int16(in.C) // C 1: TapperController$ True (act_sweeps.go tapAll)
+	if in.B.isConst() && in.B.N == 1 {
+		ki.B = kop.Const(1) // RememberTapped$ True
+	}
 	if err := ic.objFilter(kop.ZoneBattlefield); err != nil {
 		return err
 	}

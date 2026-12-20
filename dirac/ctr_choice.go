@@ -86,11 +86,29 @@ const askETBDeferred uint16 = 1 << 15
 func (s *State) deferETBToEntryCounters(k *prep, sl Slot, n0 uint8) bool {
 	for i := n0; i < s.g.nask; i++ {
 		a := &s.g.ask[i]
+		if a.sl == sl && a.kind == akMode && a.card != NoCard && selfCloneModeAt(k.t.Cards[a.card].Abilities[uint8(a.ab)].Prog, int(a.pc)) {
+			// an as-enters self-Clone mode (Corrupted Shapeshifter): gorge
+			// sets the chosen size before the entry's triggers are checked,
+			// so Evolve compares the chosen 2/5, not the printed */*
+			a.ts |= askETBDeferred
+			return true
+		}
 		if a.sl != sl || a.kind != akCtrPick && a.kind != akDevour || a.card == NoCard || a.pc == 0 {
 			continue
 		}
 		if a.kind == akDevour || k.t.Cards[a.card].Abilities[uint8(a.ab)].Prog[a.pc-1].Ext() == kop.ExtPutCounterChoice {
 			a.ts |= askETBDeferred
+			return true
+		}
+	}
+	return false
+}
+
+// selfCloneModeAt reports whether the program resuming at pc applies an
+// as-enters self-Clone mode (an OpOverride marked OvSelfClone).
+func selfCloneModeAt(prog []kop.Instr, pc int) bool {
+	for i := pc; i < len(prog); i++ {
+		if in := &prog[i]; in.Op == kop.OpOverride && in.B.K == kop.VConst && in.B.N == kop.OvSelfClone {
 			return true
 		}
 	}

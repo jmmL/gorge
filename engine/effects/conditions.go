@@ -742,6 +742,18 @@ func conditionDefinedMet(h Host, c *Ctx, sa *cards.SA, defined, present, compare
 			o = rememberedControllerLKI(c, o)
 			memberSc = withLKIColors(c, o, memberSc)
 		}
+		// CR 608.2h: "if the modified creature was sacrificed" (Lethal
+		// Throwdown) reads the creature as it was when sacrificed: the
+		// counters and attachments that made it modified (CR 700.9) are
+		// gone by resolution.
+		if defined == "Sacrificed" {
+			for _, si := range c.Sacrificed {
+				if si.Obj == t.Obj {
+					memberSc.ModifiedLKI = map[state.ObjID]bool{t.Obj: si.Modified}
+					break
+				}
+			}
+		}
 		// CR 608.2h: "if it was kicked" asks about the source as it last
 		// existed once it has left (Sphinx of Lost Truths killed in response).
 		if defined == "Self" {

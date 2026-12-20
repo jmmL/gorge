@@ -40,7 +40,8 @@ func (s *State) umbraAura(k *prep, host Slot, skip slotMask) Slot {
 	var cand slotMask
 	for m := s.occ.andNot(skip); m.any(); m = m.rest() {
 		sl := m.first()
-		if s.perms[sl].attached == host && k.t.Cards[s.cardAt(sl)].UmbraArmor && !s.genLost(k, sl) {
+		if cd := &k.t.Cards[s.cardAt(sl)]; s.perms[sl].attached == host && cd.UmbraArmor && !s.genLost(k, sl) &&
+			(!cd.UmbraIfCtrl || s.perms[sl].ctrl == s.perms[host].ctrl) {
 			cand = cand.with(sl)
 		}
 	}

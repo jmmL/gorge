@@ -916,6 +916,12 @@ func (s *State) returnLinked(k *prep, srcCtrl uint8, o Obj, held, holdQ bool) {
 			}
 			continue
 		}
+		if x.zone == kop.ZoneExile && k.cards[x.card].types&kop.TAura != 0 && k.t.Cards[x.card].Enchant.Kind == kop.TgtPlayer {
+			if s.linkRetAuraPlayer(k, srcCtrl, o, l.obj) {
+				return // the seat ask is parked (zone_returnauraplayer.go)
+			}
+			continue
+		}
 		if x.zone == kop.ZoneExile && s.auraWithHosts(k, l.obj) > 1 {
 			if handled, stop := s.retAuraHostAsk(k, srcCtrl, o, l.obj, holdQ); stop {
 				return
@@ -1256,6 +1262,9 @@ func (s *State) fireDelayedGen(k *prep) {
 	// (an enqueue's snapshot sweeps the pool, zone_lki.go)
 	for i := 0; i < int(n); i++ {
 		d := s.g.dp[i]
+		if d.n&dpMany != 0 && d.n&dpCountMask == dpManyGated && !s.dpManyAnyExiled(&d) {
+			continue // the intervening-if: none of the set is still exiled (trig_delayedsetgrave.go)
+		}
 		m := s.npend
 		ro, remVer, remSet := s.delayRem(k, &d)
 		var amt int16
@@ -2005,8 +2014,10 @@ func (s *State) askOptions(k *prep, d *Decision, kind uint8) {
 		if s.g.pre.state == preDigEnchant {
 			who = s.res.askP
 		}
-		if s.g.pre.state == preDigEnchPlayer {
-			who = s.res.askP
+		if s.g.pre.state == preDigEnchPlayer || s.g.pre.state == preReturn && k.t.Cards[s.objs[o].card].Enchant.Kind == kop.TgtPlayer {
+			if s.g.pre.state == preDigEnchPlayer {
+				who = s.res.askP
+			}
 			var seats [MaxOptions]uint8
 			n := s.playerEnchCands(k, s.objs[o].card, who, &seats)
 			for i := 0; i < n; i++ {

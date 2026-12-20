@@ -73,6 +73,11 @@ const lkiInfect uint8 = 1 << 5
 // granted wither, never the printed CardDef.Wither.
 const lkiWither uint8 = 1 << 6
 
+// lkiCopy (lkiRec.bits): the snapshot was a copy of another card (ovCopy).
+// A reflexive trigger minted by its source's own dies trigger reads the
+// snapshot's power only when it was not (resolve.go VSelfPower N 1).
+const lkiCopy uint8 = 1 << 7
+
 // lkiRec is one snapshot: P/T, controller, every counter, and the derived
 // (layered) types, colours and keywords (CR 608.2h in full).
 //
@@ -96,7 +101,15 @@ type lkiRec struct {
 	bits   uint8 // lkiFaceDown / lkiSuspected; the byte faceDown used
 	chosen uint8 // perm.chosen (gorge SpecContext.SourceChosenType: a sacrificed source's choice; act_choosetype.go)
 	mv     uint8 // mana value, the copied card's on a copy (CR 707.2, 608.2h)
+	bits2  uint8 // lki2Modified (the padding after mv; bits is full)
 }
+
+// lki2Modified (lkiRec.bits2): the snapshot was modified (CR 700.9: a
+// counter, an Equipment, or an Aura its controller controls attached).
+// Lethal Throwdown's "if the modified creature was sacrificed" reads it
+// once the sacrifice has moved the creature (CR 608.2h; gorge
+// SacrificedInfo.Modified).
+const lki2Modified uint8 = 1
 
 var noLKI lkiRec // index 0: no snapshot (read-only)
 
@@ -170,6 +183,12 @@ func (s *State) snapLKI(o Obj) uint8 {
 	if k.gen.anyInfect && s.witherAt(k, sl) {
 		r.bits |= lkiWither
 	}
+	if p.ovr.flags&ovCopy != 0 {
+		r.bits |= lkiCopy
+	}
+	if k.gen.anySacModified && s.predModified(k, sl) {
+		r.bits2 |= lki2Modified
+	}
 	for i := range p.ck {
 		if p.cn[i] > 0 {
 			r.ck[i], r.cn[i] = p.ck[i], p.cn[i]
@@ -238,7 +257,7 @@ func (s *State) lkiSubs(k *prep, sl Slot) kop.SubMask {
 func (r *lkiRec) same(q *lkiRec) bool {
 	return r.ctrl == q.ctrl && r.power == q.power && r.tough == q.tough && r.p1p1 == q.p1p1 &&
 		r.cn == q.cn && r.ck == q.ck && r.col == q.col && r.types == q.types && r.kw == q.kw &&
-		r.bits == q.bits && r.chosen == q.chosen
+		r.bits == q.bits && r.chosen == q.chosen && r.bits2 == q.bits2
 }
 
 // lkiSweep recomputes every record's reference count from the live holders.

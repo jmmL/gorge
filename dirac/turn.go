@@ -102,6 +102,7 @@ func (s *State) beginTurn(p uint8) {
 		pl.lifeGained = 0
 		pl.lastLost = pl.lifeLost // ExLifeLostLastTurn: the turn just ended
 		pl.lifeLost = 0
+		pl.enPaid = 0 // value_energypaid.go
 		if !DebugSacrificedNoTurnReset {
 			food := pl.sac[sacFood]
 			pl.sac = [3]uint8{}

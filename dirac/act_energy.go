@@ -34,7 +34,7 @@ func (s *State) gainEnergy(k *prep, in *kop.Instr) {
 		if c == nil {
 			continue // unreachable: tableGainsExper sized the array
 		}
-		got := s.plusPlayerCtr(k, q.s[i], n) // repl_plrcounter.go
+		got := s.plusPlayerCtr(k, q.s[i], n, in.C == kop.PlCtrEnergy) // repl_plrcounter.go
 		*c = uint8(min(int(*c)+got, 255))
 		s.firePlayerCtr(k, q.s[i], int(in.C), got) // trig_playerctr.go
 	}
@@ -118,7 +118,7 @@ func (s *State) energyPayable(p uint8, c *kop.Cost) bool {
 //go:noinline
 func (s *State) payEnergy(p uint8, c *kop.Cost) {
 	if p < MaxSeats {
-		s.g.energy[p] -= min(s.g.energy[p], c.N)
+		s.loseEnergy(p, c.N) // value_energypaid.go
 	}
 }
 
@@ -134,6 +134,6 @@ func (s *State) Experience(p uint8) int { return s.plCtr(SeatIx(p), kop.PlCtrExp
 //go:noinline
 func (s *State) payEnergyN(p uint8, n uint8) {
 	if p < MaxSeats {
-		s.g.energy[p] -= min(s.g.energy[p], n)
+		s.loseEnergy(p, n) // value_energypaid.go
 	}
 }

@@ -1532,7 +1532,11 @@ func (s *State) applyResolveGen(k *prep, a Action) {
 		if s.g.pre.kind == akEnchant {
 			paying := s.g.pre.state == preReturnPay
 			s.g.pre = preAsk{}
-			if s.objs[o].zone == kop.ZoneExile {
+			if s.objs[o].zone == kop.ZoneExile && k.t.Cards[s.objs[o].card].Enchant.Kind == kop.TgtPlayer {
+				from := s.detach(o)
+				sl := s.enterLinkRet(k, o, s.objs[o].owner(), from)
+				s.attachPlayer(k, sl, CodeSeat(a.Source())) // CR 303.4f: the answered seat (zone_returnauraplayer.go)
+			} else if s.objs[o].zone == kop.ZoneExile {
 				host := s.objs[a.Source()].slot
 				from := s.detach(o)
 				s.enterOnto(host)
@@ -3005,7 +3009,7 @@ func (s *State) chooseCardOptions(k *prep, pc, askP uint8, d *Decision) {
 		s.attachDestScan(k, pc, askP, d) // tgt_attachdest.go
 		return
 	}
-	if c == choosePutCounterPick {
+	if c == choosePutCounterPick || c == kop.ChooseCardAmountOpt && in.B.N&4 != 0 {
 		d.Sub = ChGenBolster // gorge's counter_pick
 	}
 	if c == chooseFaceDownPick {

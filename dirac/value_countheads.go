@@ -30,6 +30,14 @@ var DebugCountHeads10Off bool
 // other Sacrificed$Valid spec).
 func (s *State) sacrificedLKICount(k *prep, f kop.FilterID, li uint8, typeRead bool) (int, bool) {
 	fl := &k.t.Filters[f]
+	if sacrificedModifiedFilter(fl) {
+		// Card.modified: the creature as it was sacrificed (CR 608.2h,
+		// 700.9; gorge SacrificedInfo.Modified)
+		if s.lk(li).bits2&lki2Modified != 0 {
+			return 1, true
+		}
+		return 0, true
+	}
 	if !typeRead {
 		if fl.Types != 0 || fl.NotTypes != 0 || fl.Ctrl != kop.CtrlAny || fl.Colors != 0 || fl.NotColors != 0 ||
 			fl.Flags != 0 || fl.Zone != kop.ZoneNone || fl.Owner != 0 ||
@@ -78,6 +86,13 @@ func sacrificedTypeFilter(fl *kop.Filter) bool {
 		fl.Colors == 0 && fl.NotColors == 0 && fl.Pred == kop.PredNone && fl.PredN == 0 &&
 		fl.Flags == 0 && fl.Flags2 == 0 && fl.Zone == kop.ZoneNone &&
 		fl.PredV == (kop.ValueRef{}) && fl.Or == 0
+}
+
+// sacrificedModifiedFilter reports whether fl is exactly Card.modified.
+func sacrificedModifiedFilter(fl *kop.Filter) bool {
+	return fl.Pred == kop.PredModified && fl.PredN == 0 && fl.Types == 0 && fl.Sub == 0 && fl.NotTypes == 0 && fl.NotSub == 0 &&
+		fl.Ctrl == kop.CtrlAny && fl.Owner == 0 && fl.Colors == 0 && fl.NotColors == 0 &&
+		fl.Flags == 0 && fl.Flags2 == 0 && fl.Zone == kop.ZoneNone && fl.PredV == (kop.ValueRef{}) && fl.Or == 0
 }
 
 // sacrificedLegendaryFilter reports whether fl is exactly Card.Legendary: the

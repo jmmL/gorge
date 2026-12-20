@@ -31,6 +31,22 @@ func (s *State) ownReduced(k *prep, a *kop.Ability, src Obj, ctrl uint8) kop.Man
 	if n <= 0 {
 		return c
 	}
+	if m := &a.OwnReduceMana; *m != (kop.ManaCost{}) {
+		// the colour reduction (gorge pay.CostMods.ApplyTo): each pip
+		// takes its matching cost pip, the shortfall and the generic part
+		// come off the generic, floored at zero
+		left := n * int(m.Generic)
+		for i := range m.Pips {
+			want := n * int(m.Pips[i])
+			take := min(want, int(c.Pips[i]))
+			c.Pips[i] -= uint8(take)
+			left += want - take
+		}
+		n = left
+		if n <= 0 {
+			return c
+		}
+	}
 	if n >= int(c.Generic) {
 		c.Generic = 0
 	} else {

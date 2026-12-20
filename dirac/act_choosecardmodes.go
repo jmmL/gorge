@@ -40,6 +40,9 @@ func (s *State) chooseCardAsk(k *prep, in *kop.Instr, p, base uint8) (ok, done b
 	if in.C == kop.ChooseCardEachAmount {
 		return !s.chooseCardEachAmountPose(k, in, true), true // below
 	}
+	if in.C == kop.ChooseCardAmountOpt && in.B.N&4 != 0 {
+		return s.putCounterPickN(k, in, p, base) // ctr_putpickn.go
+	}
 	if in.C == kop.ChooseCardAmount || in.C == kop.ChooseCardAmountOpt {
 		s.chooseCardAmountReset(k, in)
 		if s.chooseCardAmountPose(k, in, p, base, true) {
@@ -166,7 +169,7 @@ func (s *State) applyChooseCard(k *prep, a Action) {
 		s.eachOrderAnswer(k, a) // act_eachorder.go
 		return
 	}
-	if in.C == chooseLibUpTo {
+	if libWindowMode(uint16(in.C)) {
 		s.chooseLibAnswer(k, a) // zone_optionalmoves.go: asks again or continues
 		return
 	}

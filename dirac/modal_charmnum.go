@@ -186,6 +186,27 @@ func (s *State) charmCombined(k *prep) bool {
 	return n >= 2 && !charmSeqSlots(a, s.bld().e.mode)
 }
 
+// charmCandsAll is charmCands that reports a chosen slot with no candidate
+// (false) instead of panicking.
+func (s *State) charmCandsAll(k *prep, a *kop.Ability, mask uint8, bufs *[kop.MaxTargets][MaxOptions]TCode, ns *[kop.MaxTargets]int) bool {
+	e := &s.bld().e
+	for j := 0; j < kop.MaxTargets; j++ {
+		if mask&(1<<j) == 0 {
+			continue
+		}
+		t, _ := a.SlotOwner(e.mode, j)
+		n := s.targetCands(k, &a.Targets[t], e.ctrl, s.srcSlot(), e.obj, &bufs[j])
+		if k.gen != nil {
+			n = s.affordableTargets(k, &bufs[j], n)
+		}
+		if n == 0 {
+			return false
+		}
+		ns[j] = n
+	}
+	return true
+}
+
 // charmCands lists each chosen slot's candidates (the ordinary per-slot
 // census: targetCands, then affordableTargets). A slot of a repeated mode's
 // extra instance takes its mode's spec (kop.Ability.SlotOwner).
@@ -261,7 +282,16 @@ func (s *State) charmTargetsStep(k *prep, d *Decision) bool {
 	mask, _ := charmRootSlots(a, s.bld().e.mode)
 	var bufs [kop.MaxTargets][MaxOptions]TCode
 	var ns [kop.MaxTargets]int
-	s.charmCands(k, a, mask, &bufs, &ns)
+	if !s.charmCandsAll(k, a, mask, &bufs, &ns) {
+		// a chosen mode has no legal target at the announced X: the modes
+		// were judged with X pending (CR 601.2b, gorge cast_asks.go), and a
+		// cast without paying its mana cost fixes X at 0 (CR 107.3b), so
+		// Kozilek's Command cascaded into with its X-bounded exile mode
+		// chosen has nothing to exile. gorge's targetAsk reverses the cast
+		// (CR 733.1) rather than resolving the mode with no target.
+		s.reverseCast(k)
+		return false
+	}
 	total := 0
 	for p := 0; p < no; p++ {
 		if j := order[p]; mt.picked&(1<<j) == 0 {

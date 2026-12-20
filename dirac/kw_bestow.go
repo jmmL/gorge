@@ -109,6 +109,9 @@ func (s *State) offerBestowHand(k *prep, d *Decision, p uint8, o Obj, c CardID, 
 	if s.castHeldOut(o) {
 		return
 	}
+	if s.bestowCreditDeclines(k, p, c, o, &bc) {
+		return
+	}
 	var buf [MaxOptions]TCode
 	if k.gen != nil && s.g.probe.kind == 0 {
 		// the spell's colours decide what it may enchant: a monocolored Hydra cannot
@@ -120,6 +123,26 @@ func (s *State) offerBestowHand(k *prep, d *Decision, p uint8, o Obj, c CardID, 
 		return
 	}
 	d.add(MakeAction(AkBestow, TCode(o), 0, 0))
+}
+
+// bestowCreditDeclines: a bestowed cast that a convoke, improvise or delve
+// credit could help pay (Archway of Innovation's granted improvise) is planned
+// by gorge's potential planner WITHOUT the credit, and when that plan is
+// insufficient the verdict is "cost:credit", which takes no census fallback
+// or prefix search (potentialModeCastPlan, potentialCensusNeeded): the cast
+// is offered only when the planner's own census -- no deferred source, such
+// as Solar Transformer's energy ability -- or the floating pool pays it.
+func (s *State) bestowCreditDeclines(k *prep, p uint8, c CardID, o Obj, bc *kop.ManaCost) bool {
+	if s.cfg&(cfgGorgeAutopay|cfgGorgeLowering) == 0 || s.g.availX&availWalk != 0 {
+		return false
+	}
+	if !s.isImprovise(k, p, c, o, true) && !s.hasConvoke(k, p, c, o, true) && !s.hasCastDelve(k, p, c, o, true) {
+		return false
+	}
+	if s.poolPays(p, bc) {
+		return false
+	}
+	return !s.affordsUngrantedFor(k, p, bc, NoSlot, payDesc{class: pdSpell, card: c, src: NoSlot, og: s.restrOriginOfObj(o)})
 }
 
 // bestowSacWitness mirrors gorge's planner's witness stage for the bestowed

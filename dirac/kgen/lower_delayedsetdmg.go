@@ -58,11 +58,17 @@ func (lc *lowerCtx) digSetDelayedDamage(exec *cards.SA) bool {
 // DamageAll, and selects the kernel's many-object program (dirac/
 // trig_delayedmany.go).
 func (lc *lowerCtx) delayedBody(lat *lAbility, exec *cards.SA, in *lInstr) error {
-	setDmg := lc.delayedSetDmg
-	lc.delayedSetDmg = false
+	setDmg, setGrave := lc.delayedSetDmg, lc.delayedSetGrave
+	lc.delayedSetDmg, lc.delayedSetGrave = false, false
 	lat.DelayedSetDmg = setDmg
-	if err := lc.withAbility(lat, func() error { return lc.chain(exec, nil) }); err != nil {
+	lc.inSetGrave = setGrave
+	err := lc.withAbility(lat, func() error { return lc.chain(exec, nil) })
+	lc.inSetGrave = false
+	if err != nil {
 		return err
+	}
+	if setGrave {
+		return lc.setGraveBody(lat, in) // lower_delayedsetgrave.go
 	}
 	if !setDmg {
 		return nil

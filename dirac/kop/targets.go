@@ -169,6 +169,12 @@ const TgfOppToActive TargetFlags = 1 << 17
 // opponent controls"). The battlefield half's OppCtrl rides its filter.
 const TgfStackOppCtrl TargetFlags = 1 << 21
 
+// TgfAnyPerm (TargetSpec.TFlags, TgtAny slots): the object half takes any
+// permanent its filter admits, not only a creature, planeswalker or battle
+// ("another target permanent or opponent", Etched Slith; gorge ValidTgts$
+// Permanent.Other,Opponent).
+const TgfAnyPerm TargetFlags = 1 << 22
+
 // TgfThanShift and TgfThanMask place the ThanActive comparison in TFlags
 // (bits 18-20): the candidate player must hold strictly more (Than*) or, for
 // ThanYardFewer, fewer of a quantity than the active player does (gorge's

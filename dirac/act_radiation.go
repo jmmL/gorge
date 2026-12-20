@@ -100,7 +100,7 @@ func (s *State) addRad(k *prep, p uint8, n int) {
 	if c == nil || n <= 0 || p >= MaxSeats {
 		return
 	}
-	n = s.plusPlayerCtr(k, p, n) // repl_plrcounter.go
+	n = s.plusPlayerCtr(k, p, n, false) // repl_plrcounter.go
 	if k.gen != nil && k.gen.anyRepl&rbDblCtrYou != 0 {
 		for d := s.dblCtrYou(k, s.counterAdder()); d > 0 && n <= 0xffff; d-- {
 			n *= 2

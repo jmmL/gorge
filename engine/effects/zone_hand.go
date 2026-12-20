@@ -49,6 +49,7 @@ func forgetOtherRemembered(h Host, c *Ctx, sa *cards.SA) {
 func forgetOther(h Host, c *Ctx, forget bool) {
 	if forget && !c.Forget.Cleared {
 		c.Remembered = nil
+		c.CaptureForgotten = true // count_ref.go rememberedExcludingCapture
 		clearEventRemembered(h, c)
 		if c.Forget.Ready {
 			c.Forget.Cleared = true

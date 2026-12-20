@@ -91,7 +91,7 @@ func counterDestination(ps *params) (int, error) {
 // only triggered abilities (not activated ones) join the spells. Every other
 // list refuses by name.
 func counterTypeList(tt string) (spell string, trigOnly bool, err error) {
-	var act, trig, inst, sorc, nonCre bool
+	var act, trig, inst, sorc, nonCre, colorless bool
 	for _, tok := range strings.Split(tt, ",") {
 		var seen *bool
 		switch tok {
@@ -105,6 +105,10 @@ func counterTypeList(tt string) (spell string, trigOnly bool, err error) {
 			seen = &sorc
 		case "Spell.nonCreature":
 			seen = &nonCre
+		case "Spell.Colorless":
+			// Consign to Memory's "colorless spell" (gorge
+			// StackKindTokenOf's Spell.<property> term)
+			seen = &colorless
 		default:
 			return "", false, refuse("Counter TargetType %q", tt)
 		}
@@ -118,10 +122,14 @@ func counterTypeList(tt string) (spell string, trigOnly bool, err error) {
 		return "", false, refuse("Counter TargetType %q without Triggered", tt)
 	case nonCre && (inst || sorc):
 		return "", false, refuse("Counter TargetType %q mixes nonCreature with Instant/Sorcery", tt)
-	case !nonCre && !inst && !sorc:
+	case colorless && (nonCre || inst || sorc):
+		return "", false, refuse("Counter TargetType %q mixes Colorless with another spell term", tt)
+	case !nonCre && !inst && !sorc && !colorless:
 		return "", false, refuse("Counter TargetType %q without a spell term", tt)
 	}
 	switch {
+	case colorless:
+		spell = "Card.Colorless"
 	case nonCre:
 		spell = "Card.nonCreature"
 	case inst && sorc:

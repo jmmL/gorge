@@ -56,6 +56,20 @@ func remLKDestroy(in lInstr) bool {
 	return in.Op == "Destroy" && in.Note == noteRememberDestroyed && in.C&6 == 6
 }
 
+// remembersSacrificed reports whether the ability being lowered has already
+// written its remembered set with a RememberSacrificed$ Sacrifice effect.
+func (lc *lowerCtx) remembersSacrificed() bool {
+	if lc.ab == nil {
+		return false
+	}
+	for i := range lc.ab.Prog {
+		if in := &lc.ab.Prog[i]; in.Op == "Sacrifice" && strings.HasPrefix(in.Note, noteRememberSacrificed) {
+			return true
+		}
+	}
+	return false
+}
+
 func remLKSacrifice(in lInstr) bool {
 	if remLKDestroy(in) {
 		return true

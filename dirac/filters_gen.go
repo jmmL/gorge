@@ -412,8 +412,30 @@ func (s *State) xBoundPayable(k *prep, a *kop.Ability, c CardID, p uint8, src Sl
 		return true
 	}
 	bound := false
+	var boundModes uint8 // a charm's modes an X-bound slot serves
 	for i := 0; i < int(a.NTargets); i++ {
-		bound = bound || xBoundTarget(k.t, &a.Targets[i])
+		if xBoundTarget(k.t, &a.Targets[i]) {
+			bound = true
+			boundModes |= a.TgtModes[i]
+			if a.TgtModes[i] == 0 {
+				boundModes = 0xff
+			}
+		}
+	}
+	if bound && a.NModes > 1 && boundModes != 0xff {
+		// a charm needs the X-bound mode only when too few others are
+		// left to pick: gorge's castTargetsAvailable takes the cast while
+		// some mode set keeps its targets (CR 700.2, 601.2c), so Kozilek's
+		// Command's player modes stand at any X, its exile mode aside
+		free := 0
+		for m := 0; m < int(a.NModes); m++ {
+			if boundModes&(1<<m) == 0 {
+				free++
+			}
+		}
+		if free >= int(a.ModesPick)-int(a.ModesFew) {
+			bound = false
+		}
 	}
 	// a protection quality reads a spell's own mana value, X in it (protSpellXMV)
 	bound = bound || src == NoSlot && protXBoundTarget(k, a)
@@ -780,8 +802,15 @@ func (s *State) matchCardOneAt(k *prep, fl *kop.Filter, c CardID, owner, ctrl ui
 	pc := &k.cards[c]
 	cd := &k.t.Cards[c]
 	ty := pc.types
+	subs := cd.Subtypes
 	if k.gen != nil && k.gen.anyBestow && o != NoObj && s.bestowSpellObj(o) {
 		ty = ty&^kop.TCreature | kop.TAura // a bestowed Aura spell (CR 702.103b; kw_bestow.go)
+		// and its subtypes: the Aura subtype, without the creature
+		// subtypes (bestowSubs' switch; Pearl-Ear's "Aura spell")
+		subs = subs.AndNot(k.gen.creatSub)
+		if k.gen.auraSub >= 0 {
+			subs = subs.With(int(k.gen.auraSub))
+		}
 	}
 	fd := k.gen != nil && k.gen.anyFaceDown && s.faceDownAt(k, o)
 	if fd {
@@ -799,14 +828,14 @@ func (s *State) matchCardOneAt(k *prep, fl *kop.Filter, c CardID, owner, ctrl ui
 	if acols != 0 && cols&acols == 0 || cols&anotCols != 0 {
 		return false
 	}
-	if fl.Sub != 0 && (fd || int(fl.Sub-1) >= len(k.t.Subtypes) || !cd.Subtypes.Has(int(fl.Sub-1))) {
+	if fl.Sub != 0 && (fd || int(fl.Sub-1) >= len(k.t.Subtypes) || !subs.Has(int(fl.Sub-1))) {
 		return false
 	}
-	if fl.NotSub != 0 && !fd && int(fl.NotSub-1) < len(k.t.Subtypes) && cd.Subtypes.Has(int(fl.NotSub-1)) {
+	if fl.NotSub != 0 && !fd && int(fl.NotSub-1) < len(k.t.Subtypes) && subs.Has(int(fl.NotSub-1)) {
 		return false
 	}
 	for _, n := range fl.NotSubs {
-		if n != 0 && !fd && int(n-1) < len(k.t.Subtypes) && cd.Subtypes.Has(int(n-1)) {
+		if n != 0 && !fd && int(n-1) < len(k.t.Subtypes) && subs.Has(int(n-1)) {
 			return false
 		}
 	}

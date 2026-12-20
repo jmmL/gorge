@@ -21,8 +21,9 @@ import (
 // (IsPresent$, Condition$, CheckSVar$: gorge reads them through
 // continuousGateHolds, which the kernel does not mirror for this offer; the
 // corpus's one gated carrier, Combat Celebrant, also reads notExertedThisTurn)
-// and a rider with no target (a granted-trigger placement's target
-// announcement is not proven against the kernel's).
+// The rider is the card's own trigger, so it may target (Hydra Trainer's
+// "target creature gets +X/+X"): its targets are chosen as it is put on the
+// stack, like any other trigger's.
 func init() {
 	staticMode("OptionalAttackCost", (*staticCtx).modeOptionalAttackCost)
 }
@@ -61,9 +62,6 @@ func (sc *staticCtx) modeOptionalAttackCost() ([]lStatic, bool, error) {
 	}
 	if len(lc.out.Abilities) != idx+1 {
 		return nil, true, refuse("OptionalAttackCost rider lowering")
-	}
-	if len(lc.out.Abilities[idx].Targets) != 0 {
-		return nil, true, refuse("OptionalAttackCost rider with a target")
 	}
 	return nil, false, nil
 }

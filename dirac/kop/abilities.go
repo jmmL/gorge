@@ -114,6 +114,11 @@ type Ability struct {
 	// at the offer and the charge alike (gorge ownReduceCost; CR 601.2f).
 	// The zero value (Const 0) reduces nothing.
 	OwnReduce ValueRef
+	// OwnReduceMana: a mana-cost ReduceCost$ (Kami of Jealous Thirst's
+	// {4}{B}): OwnReduce is then the ReduceAmount$ count, and each unit takes
+	// these pips from the matching cost pips and this generic from the
+	// generic part (gorge ownManaReduction). Zero: the generic form.
+	OwnReduceMana ManaCost
 	// Exhaust: an exhaust ability (CR 702.177a; Exhaust$ True): the class
 	// test of Mode$ AbilityCast ValidSA$ Activated.Exhaust. AbilityFlags
 	// has no free bit; this is a table byte, not State.
@@ -158,6 +163,11 @@ type Ability struct {
 	// AddTrigger$ grants: CardDef.AtkFace places it (kw_melee.go). A table
 	// byte: AbilityFlags has no free bit.
 	MeleeGrant bool
+	// ExaltedTrig: the trigger a granted Exalted gives its holder (kgen
+	// exaltedGrantTrigger, "GrantedExalted"), the shape an exalted counter's
+	// instance runs too (CR 122.1b, 702.83a; dirac/kw_exaltedctr.go). A
+	// table byte: AbilityFlags has no free bit.
+	ExaltedTrig bool
 	// EmblemSrc: the triggered ability of an emblem (an api:Effect whose Name$
 	// begins "Emblem", CR 114), not of a timed Effect stored as one. As it
 	// resolves its source is the emblem, which has no characteristics

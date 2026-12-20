@@ -176,6 +176,8 @@ func (ic *instrCtx) opChooseCard() error {
 		ki.C = 1 // up to one, a Done beside the cards; B = 1 remembers the pick
 	case "LibraryUpTo":
 		ki.C = 3 // up to B picks among the top A library cards
+	case "LibraryOne":
+		ki.C = 15 // chooseLibOne: exactly one pick among the top A library cards (no Done)
 	case "AttachPick":
 		ki.C = 4 // chooseAttachPick: the object-side Attach pick, mandatory
 	case "AttachPickOpt":

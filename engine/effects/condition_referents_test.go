@@ -27,4 +27,16 @@ func TestConditionDefinedParentTargetAndSacrificed(t *testing.T) {
 	if met, resolved := conditionMet(h, ctx, sacrificed); met || !resolved {
 		t.Fatalf("Sacrificed land: met=%v resolved=%v, want false true", met, resolved)
 	}
+
+	// Lethal Throwdown: the sacrificed creature is read as it was when
+	// sacrificed (CR 608.2h, 700.9), not as the graveyard card it is now.
+	modified := sa(t, "DB$ Draw | ConditionDefined$ Sacrificed | ConditionPresent$ Card.modified")
+	ctx.Sacrificed = []state.SacrificedInfo{{Obj: ids[2], Modified: true}}
+	if met, resolved := conditionMet(h, ctx, modified); !met || !resolved {
+		t.Fatalf("Sacrificed modified: met=%v resolved=%v, want true true", met, resolved)
+	}
+	ctx.Sacrificed = []state.SacrificedInfo{{Obj: ids[2]}}
+	if met, resolved := conditionMet(h, ctx, modified); met || !resolved {
+		t.Fatalf("Sacrificed unmodified: met=%v resolved=%v, want false true", met, resolved)
+	}
 }

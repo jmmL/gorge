@@ -26,6 +26,9 @@ func (s *State) rcaStart(k *prep, in *kop.Instr) bool {
 	r := &s.res
 	sl := s.objRef(k, in.Obj)
 	if sl == NoSlot {
+		if c := s.refCode(k, in.Obj); isPlayerTarget(c) {
+			s.rcaPlayer(k, in, CodeSeat(c)) // ctr_removeanyplayer.go
+		}
 		return true
 	}
 	n := s.value(k, in.B)

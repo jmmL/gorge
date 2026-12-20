@@ -25,6 +25,11 @@ func (lc *lowerCtx) sacrificedGroup(f *lFilter) error {
 	if f == nil || f.Players != 0 || len(f.Clauses) == 0 {
 		return refuse("ConditionDefined$ Sacrificed with a player or empty filter")
 	}
+	if len(f.Clauses) == 1 && f.Clauses[0] == (lClause{CmpStat: cmpModified}) {
+		// Card.modified (alone): read off the sacrifice's snapshot (kernel
+		// lki2Modified; gorge SacrificedInfo.Modified, CR 608.2h, 700.9)
+		return nil
+	}
 	for _, c := range f.Clauses {
 		if c.Ctrl != whoAny || c.Owner != whoAny || c.CmpStat != cmpNone || c.BasePermanent ||
 			c.Flags&^(fLegendary|fBasic) != 0 {

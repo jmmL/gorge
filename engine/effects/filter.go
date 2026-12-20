@@ -3004,6 +3004,10 @@ type SpecContext struct {
 	TriggerContext
 	You    state.PlayerID
 	Source state.ObjID
+	// ModifiedLKI answers the modified predicate for the objects it names
+	// from a sacrifice's snapshot (state.SacrificedInfo.Modified, CR 608.2h):
+	// the ConditionDefined$ Sacrificed gate binds it. Nil everywhere else.
+	ModifiedLKI map[state.ObjID]bool
 	// HandCount marks a Count$ValidHand scan: IsImprinted reads the source's
 	// association for a candidate now in hand (Tainted Pact's TaintedCheck),
 	// where an ordinary live filter keeps expiring after the card leaves

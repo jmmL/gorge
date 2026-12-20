@@ -84,6 +84,9 @@ func (s *State) payFromPoolSpc(p uint8, cost *kop.ManaCost, x int, anyColor bool
 			b.e.spc = spcAdd(b.e.spc, c, d)
 		}
 	}
+	if d := int(pre[kop.C]) - int(pl.pool[kop.C]); d > 0 {
+		s.spentCAdd(d) // a colourless Adamant read (kw_adamantcolorless.go)
+	}
 }
 
 // spcAdd adds n units of colour c (W..G) to spc, saturating at 3.

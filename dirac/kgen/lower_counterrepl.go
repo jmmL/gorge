@@ -45,6 +45,46 @@ func (lc *lowerCtx) onePoisonRepl(rp *params, w *cards.SA, rl *lRepl) error {
 	return nil
 }
 
+// energyYouCtr is lRepl.Ctr of energyPlusRepl: kop.ReplCtrEnergyYou.
+const energyYouCtr = "\x00energy you"
+
+// energyPlusRepl lowers Izzet Generatorium's "If you would get one or more
+// {E}, you get that many plus one {E} instead": ValidPlayer$ You,
+// ValidCounterType$ ENERGY, DB$ ReplaceCounter ValidCounterType$ ENERGY
+// ChooseCounter$ True Amount$ ReplaceCount$CounterNum/Plus.1 (gorge routes a
+// player's PutCounter ENERGY through the AddCounter replacements, CR 122.6).
+// The kernel reads Repl.C kop.ReplCtrEnergyYou in plusPlayerCtr
+// (repl_plrcounter.go), for the energy its controller gets.
+func (lc *lowerCtx) energyPlusRepl(rp *params, w *cards.SA, rl *lRepl) error {
+	if rp.str("ValidPlayer") != "You" {
+		return refuse("repl-hard: AddCounter ENERGY ValidPlayer %q", rp.str("ValidPlayer"))
+	}
+	for _, k := range []string{"ValidCard", "ValidObject", "ValidSource", "EffectOnly"} {
+		if _, ok := rp.m[k]; ok {
+			return refuse("repl-hard: AddCounter ENERGY with %s$", k)
+		}
+	}
+	if w == nil || w.API != "ReplaceCounter" || w.Sub != nil {
+		return refuse("repl-hard: AddCounter ENERGY body")
+	}
+	bp := newParams(w.Params)
+	amt := bp.str("Amount")
+	if v, ok := lc.face.SVars[amt]; ok {
+		amt = v
+	}
+	if bp.str("ValidCounterType") != "ENERGY" || !strings.EqualFold(bp.str("ChooseCounter"), "True") ||
+		amt != "ReplaceCount$CounterNum/Plus.1" {
+		return refuse("repl-hard: AddCounter ENERGY body")
+	}
+	bp.consume("ValidCounterType", "ChooseCounter", "Amount")
+	if left := bp.unread(); len(left) > 0 {
+		return refuse("repl-hard: AddCounter ENERGY body params %v", left)
+	}
+	rp.consume("ValidPlayer", "ValidCounterType")
+	rl.Kind, rl.N, rl.Ctr = "AddCountersOn", cst(1), energyYouCtr
+	return nil
+}
+
 // youDoubleCountersRepl lowers Innkeeper's Talent's "If you would put one or
 // more counters on a permanent or player, put twice that many of each of
 // those kinds of counters on that permanent or player instead"
@@ -235,6 +275,9 @@ func (lc *lowerCtx) anyKindBody(rp *params, w *cards.SA) (string, error) {
 // replCtrKind is the Repl.C of a counter replacement: its kind, or the
 // any-kind wildcard.
 func replCtrKind(r lRepl) (int16, error) {
+	if r.Ctr == energyYouCtr {
+		return kop.ReplCtrEnergyYou, nil
+	}
 	if r.Ctr == "" {
 		if r.Putter {
 			return kop.ReplCtrAnyYou, nil

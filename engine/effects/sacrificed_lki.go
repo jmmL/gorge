@@ -36,6 +36,7 @@ func SacrificedLKI(h Host, id state.ObjID) state.SacrificedInfo {
 			s.Types = append([]string(nil), ch.Types...)
 			s.LayerTypes, s.AllCreatureTypes = true, ch.AllCreatureTypes
 		}
+		s.Modified = modifiedPermanentCtx(g, o, &SpecContext{}) // CR 700.9, read before the sacrifice moves it
 		return s
 	}
 	if cs, ok := departedCounters(h, id); ok {

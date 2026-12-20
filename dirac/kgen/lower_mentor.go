@@ -54,6 +54,14 @@ func (lc *lowerCtx) mentorPutCounter(ps *params) error {
 	if err != nil {
 		return err
 	}
+	if v.Kind == vPowerOf {
+		// gorge mentorAdmits reads the source's power where it is now
+		// (e.Power(source)), no last known information: a source exiled
+		// before its trigger resolved compares at its card's power
+		// (Nyxborn Unicorn exiled by Phelia, Exuberant Shepherd). N 2 is
+		// that live read (kernel resolve.go VSelfPower).
+		v.N = 2
+	}
 	c.CmpStat, c.CmpOp, c.CmpV = cmpPower, opLT, &v
 	return nil
 }

@@ -1903,7 +1903,7 @@ func (s *State) targetOK(k *prep, t *kop.TargetSpec, p uint8, src Slot, self Obj
 		}
 		sl := ob.slot
 		if t.Kind == kop.TgtAny {
-			if s.typesAt(k, sl)&(kop.TCreature|kop.TPlaneswalker|kop.TBattle) == 0 {
+			if t.TFlags&kop.TgfAnyPerm == 0 && s.typesAt(k, sl)&(kop.TCreature|kop.TPlaneswalker|kop.TBattle) == 0 {
 				return false
 			}
 			if DebugTgtAnyNoFilter { // the test-only mutation

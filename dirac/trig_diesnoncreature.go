@@ -39,13 +39,17 @@ func prepDiesNC(t *kop.Table, g *genPrep) {
 // put into a graveyard from the battlefield"); the kernel's fireLeave fires
 // TrigDies for a creature only unless the table has such a trigger. A
 // self trigger on a creature card, and a granted one (on a creature), stay
-// creature-only.
+// creature-only, unless the card has bestow.
 func diesNC(t *kop.Table, c *kop.CardDef, a *kop.Ability) bool {
 	if a.AFlags&kop.AfLatent != 0 {
 		return false // granted to a creature ("when this creature dies")
 	}
 	if f := a.Trig.Filter; a.Trig.Flags&kop.TfSelf != 0 || f != 0 && int(f) < len(t.Filters) && t.Filters[f].Flags&kop.FSelf != 0 && t.Filters[f].Or == 0 {
-		return c.Types&kop.TCreature == 0
+		// a bestowed card is an Aura, no creature, on the battlefield
+		// (CR 702.103b), and gorge's self line still matches it: Indebted
+		// Spirit's own afterlife fires when it goes to the graveyard
+		// bestowed (kw_afterlife.go: ValidCard$ Card.Self)
+		return c.Types&kop.TCreature == 0 || c.HasBestow
 	}
 	for f := a.Trig.Filter; ; {
 		if f == 0 || int(f) >= len(t.Filters) || t.Filters[f].Types != kop.TCreature {

@@ -1,0 +1,35 @@
+{
+  "card": "Bloodsoaked Insight",
+  "class": "lockstep",
+  "why": "a may-play cast from its exile with mana spent as any type pays from different sources than gorge's planner (Treasures vs lands under the any-type rider)",
+  "repro": {
+    "pool": "std-mh3",
+    "surface": "full",
+    "seed": 1,
+    "pair": 247,
+    "policy": "random",
+    "mulligans": 1
+  },
+  "evidence": [
+    "ev-cmdr-necropotence",
+    "ev-tail-05-c000",
+    "ev-tail-05-c001",
+    "ev-tail-44-c005",
+    "ev-tail-44-c007",
+    "ev-tail-44-c008",
+    "ev-tail-44-c009",
+    "ev-tail-44-c011",
+    "ev-tail-44-c016",
+    "ev-tail-44-c020",
+    "ev-tail-44-c026",
+    "ev-tail-44-c028",
+    "ev-tail-44-c032",
+    "ev-tail-44-c034",
+    "ev-tail-44-c039",
+    "ev-tail-44-c044",
+    "ev-tail-44-c047",
+    "ev-tail-44-c049",
+    "ev-tail-44-c050",
+    "ev-tail-44-c051"
+  ]
+}

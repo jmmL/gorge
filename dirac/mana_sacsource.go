@@ -103,6 +103,15 @@ func (s *State) xWitnessEats(k *prep, p uint8, c CardID, cost *kop.ManaCost, x i
 	if stacked && int(t.npend)-int(n0) > witnessWaits {
 		return true
 	}
+	// a sorcery-speed play is offered again only once the stack is empty:
+	// gorge's replay lets at most witnessWaits of the triggers the witness's
+	// sacrifices stacked resolve (witnessReachesMode's waits), so more dies
+	// triggers than that keep the sources (Wrath of the Skies' X beside
+	// three Eldrazi Spawn, each death doubled onto Idol of False Gods by
+	// Echoes of Eternity)
+	if diesTrig && int(t.npend)-int(n0) > witnessWaits && !k.cards[c].instant && !t.castFlash(k, p, c) {
+		return true
+	}
 	if plannerConsumesSac(&pk) {
 		// gorge's potentialWitnessReaches runs the witness's activations and
 		// requires the play still offered: a sacrifice whose trigger resolves

@@ -173,6 +173,10 @@ type CardDef struct {
 	// Aura's enchanted permanent, were it destroyed, instead loses all its
 	// damage and this Aura is destroyed (kernel kw_umbraarmor.go).
 	UmbraArmor bool
+	// UmbraIfCtrl: the umbra armor holds only while the Aura's controller
+	// controls the enchanted creature (Dog Umbra's Continuous IsPresent$
+	// Creature.YouCtrl+EnchantedBy grant; kernel kw_umbraarmor.go).
+	UmbraIfCtrl bool
 	// Fortification: the card prints the artifact subtype Fortification (CR
 	// 702.67; the CR 704.5n SBA detaches it from a non-land bearer). It is not
 	// a TypeMask bit: the 16-bit space is full, so its subtype projects as

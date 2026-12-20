@@ -202,6 +202,9 @@ func (s *State) slotTriggers(k *prep, sl Slot, ev func(a *kop.Ability) bool, f f
 			}
 		})
 	}
+	if k.gen.exaltCtr {
+		s.exaltCtrTriggers(k, sl, ev, f) // kw_exaltedctr.go
+	}
 	if melee && !meleeFirst {
 		s.meleeGrantTriggers(k, sl, ev, f)
 	}

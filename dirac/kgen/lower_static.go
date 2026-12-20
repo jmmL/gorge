@@ -12,6 +12,10 @@ import (
 )
 
 func (lc *lowerCtx) lowerStatic(s cards.Static) error {
+	if umbraIfCtrlShape(s) {
+		lc.out.UmbraArmor, lc.out.UmbraIfCtrl = true, true // lower_umbraarmor.go
+		return nil
+	}
 	if s.Mode == "FlipCoinMod" {
 		return lc.flipCoinModStatic(s) // lower_turnfacts.go
 	}

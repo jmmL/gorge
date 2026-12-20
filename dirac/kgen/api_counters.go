@@ -28,6 +28,14 @@ func (lc *lowerCtx) apiPutCounter(sa *cards.SA, ps *params) error {
 	if ps.is("Mentor", "True") {
 		return lc.mentorPutCounter(ps) // lower_mentor.go
 	}
+	if ps.str("CounterType") == "Exalted" {
+		// an exalted counter is an Exalted instance on its permanent
+		// (CR 122.1b): the card carries the granted trigger's latent shape
+		// the kernel runs once per counter (Emissary of Soulfire)
+		if _, err := lc.exaltedGrantTrigger(); err != nil {
+			return err
+		}
+	}
 	return lc.putCounter(ps)
 }
 

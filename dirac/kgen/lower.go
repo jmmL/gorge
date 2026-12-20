@@ -179,92 +179,94 @@ type lowerCtx struct {
 	// fuseAlt: lowering a fused split spell, the right half lowerFace folds in after the left half's lines (lower_fuse.go)
 	fuseAlt *cards.Face
 
-	firstCastSVar  string    // the SVar a static SpellCast StoreSVar of Count$YouCastThisGame writes (lower_firstcast.go)
-	firstCastTrig  int       // that trigger's index + 1: it lowers to nothing
-	stormTrig      int       // the K:Storm expansion trigger's index + 1: it lowers to nothing (lower_storm.go)
-	imprintMox     bool      // the face is the imprint-mox shape: its two static bookkeeping triggers lower to nothing (lower_imprintmox.go)
-	impPersist     bool      // the face keeps its Imprinted on the source (lower_imppersist.go)
-	impFoldExiled  bool      // every ImpPersist writer is a ChangeZone exile: IsImprinted+ExiledWithSource may fold (lower_imppersist.go)
-	cipher         bool      // the face prints K:Cipher: lowerTail appends the encode (lower_cipher.go)
-	bluffPlay      bool      // lowering the Play behind a nothing-remembered gate: ValidSA$ Spell.nonCreature+YouOwn may lower (lower_zone.go, Brazen Bluff; Yue's hand population, playOwnHand)
-	replEnter      bool      // inside an ETB replacement's ReplaceWith chain
-	exileRider     bool      // inside a dies-to-exile rider's prog: ReplacedCardLKI$CardPower may read the pre-move capture (value_repllki.go)
-	breachStage    int       // Breach the Multiverse's imprint chain: 1 the ChangeZone of Imprinted is next, 2 the Cleanup (lower_repeatgravechoice.go)
-	exileLandStage int       // Ensign Pavel Chekov's imprint chain: 1 the Imprinted Effect is next, 2 the Cleanup (lower_repeatexilechoice.go)
-	blind          *blindDig // a blind face-down Dig whose Effect lowers next (lower_blinddig.go)
-	fdSeen         bool      // a library search exiled face down: its Effect's MayLookAt$ is the searcher's look (lower_exilefacedownmove.go)
-	grantInner     []lStatic // a station self grant's inner statics, emitted after the outer static (lower_stationgrant.go)
-	station        bool      // the face prints K:Station (lower_station.go)
-	readAhead      bool      // the face prints K:Read ahead (lower_readahead.go)
-	revealOK       bool      // the cost being read is a spell's AlternateAdditionalCost first part: Reveal<1/Spec> may lower (kernel act_revealpick.go)
-	beholdOK       bool      // the cost being read is a spell's AlternateAdditionalCost first part or a MayFlashCost extra: Behold<N/Type> may lower (kernel act_behold.go)
-	unblockedOK    bool      // the filter being read is K:Ninjutsu's Return cost: "unblocked" may lower (lower_ninjutsu.go)
-	exwSynth       bool      // the ExiledWithSource filter is synthesised for a Defined$ ExiledWith (the card's text does not name the word)
-	batchPoolOK    bool      // the trigger being lowered is a ChangesZoneAll exile line whose body picks among its batch members (lower_trigzonebatch.go kayaBatchBody)
-	wasCastOK      bool      // the filter being read is a battlefield-entering trigger's ValidCard(s)$: wasCast may lower
-	cantCastProv   bool      // the filter being read is a CantBeCast ValidCard$: wasCastFromTheirHand may lower (kernel matchSpellCardOffer)
-	tgtProv        bool      // the filter being read is a plain Counter's ValidTgts$ (TgtSpell): wasCastFromTheirHand may lower (lower_countertgtprov.go)
-	spellProvOK    bool      // the filter being read is a SpellCast ValidCard$, a spell's own ConditionPresent$ or a mana ability's Spell. RestrictValid$: the cast-provenance words may lower
-	chosenNumOK    bool      // the filter being read is a battlefield SpellCast ValidCard$ of a card that chooses a number as it enters: a "Chosen" bound may lower (lower_choosenumber.go)
-	exwOK          bool      // the filter being read is a resolution-time mover's ChangeType$: ExiledWithSource may lower
-	exwTgtOK       bool      // lowering a ChangeZone Origin$ Exile ValidTgts$: ExiledWithSource reads the ability's own source at target time
-	exwRes         bool      // lowering a resolution-time value of the source: a mana ability's Amount$ or a trigger's CheckSVar$ (the kernel's exwFlag reads ctx.src)
-	exwStatic      bool      // lowering a Mode$ Continuous static: ExiledWithSource reads the static's own source
-	srcRemStatic   bool      // lowering a token's CDA static: Remembered$CardCounters reads the creator the token remembers (lower_tokenrem.go)
-	spellBaseOK    bool      // the filter being read is a ReduceCost ValidTarget$: a Spell head may lower (lower_trigger.go)
-	trigBodyCost   bool      // the cost parser is reading a printed trigger's own body Cost$ (PayLife<X> by a value, lowerCtx.effect)
-	trigOwnCost    bool      // payInstr: the cost is a printed trigger's own Cost$ (first instruction of its body)
-	trigPayBody    bool      // the chain is lowering under a printed trigger's own IfPaid gate (Jubilant Mascot's body): support announces its targets at push
-	trigXMax       *lValue   // payInstr: the XMax$ cap of a trigger's own announced {X} cost (Shanna); nil = none read
-	trigRemX       bool      // the ImmediateTrigger's RememberSVarAmount$ X is the announced X (lower_zone.go immediateTrigger)
-	trigXPaid      bool      // the body's Count$xPaid is that announced X (set once the PayManaX cost lowered)
-	xPaidAb        *lAbility // the ability whose own cost carries {X}: a bare Amount$ X is its paid X (gorge count.go raw "X" -> Ctx.X)
-	wbOK           bool      // costParts: a Waterbend<N> part may lower (an UnlessCost$ read by unless(); payInstr gates the shape)
-	unlessCost     bool      // payInstr: the cost is an UnlessCost$ of a non-delayed body
-	unlessParse    bool      // costHand: the tokens are an UnlessCost$ (ExileFromStack)
-	wardCost       bool      // payInstr: the cost is a Ward keyword's UnlessCost$
-	unlessSubs     []usGate  // UnlessResolveSubs$ gates awaiting their chain level's end (lower_unlesssubs.go)
-	reflexMulti    bool      // lowering a NumTimes reflexive latent: a multi-pick charm may lower on it (lower_numtimes.go)
-	numTimesK      int       // lowering a NumTimes latent for the announced count k: Count$TriggerRememberAmount is k (lower_numtimes.go)
-	numTimesOpen   bool      // lowering an OPEN NumTimes latent (no AnnounceMax$): Count$TriggerRememberAmount is the parent's announced count (lower_numtimes.go)
-	remLKMVN       int       // RememberedLKI$CardManaCost reads admitted (value_remlkimv.go)
-	remLKN         int       // RememberedLKI$ P/T reads lc.value produced: refuseRemLKIPT refuses unless each one sits in an ability program (value_remlki.go)
-	flipSide       uint8     // lowering a FlipCoin branch: 1 the win block, 2 the lose block; a bare Wins/Losses read is that flip's 1/0 (lower_dice.go flipCoin)
-	flipTallyAb    *lAbility // the ability whose FlipCoin consumed RememberNumber$: its Count$RememberedNumber is the unlowered flip tally, refused (value.go)
-	p              *pool
-	name           string
-	card           *cards.Card
-	face           *cards.Face
-	out            *lCard
-	ab             *lAbility     // the ability being lowered
-	mode           int           // the charm mode being lowered (-1 none)
-	chainT         []int         // target slots declared by the current SA chain, in order
-	setOK          bool          // lowering an api whose kop op takes a RefSet subject: definedSet may return rSet (lower_definedset.go)
-	setAPIName     string        // the api setOK was marked for (lower_definedset.go setUnionObjects)
-	inSet          bool          // definedSet is reading one of its parts through defined: the catch-all refuses bare
-	remTgt         int           // target slots a Pump RememberObjects$ ThisTargetedCard remembered (bit per slot; lower_remembered.go)
-	condDone       bool          // the node's Condition*$ was lowered into its op (ChangeSpeed): nodeCondition skips it once
-	atRes          bool          // the node being lowered declares its targets mid-resolution
-	depth          int           // chain nesting (1: the ability's own chain)
-	head           bool          // the node being lowered heads its chain
-	inGroup        bool          // lowering a Mobilize group program's body (SacrificeDelayed is legal)
-	groupMany      bool          // ... of Mobilize 3-4: the DpMany program, SacrificeDelayed reads up to four objects
-	delayedSetDmg  bool          // delayedRemember accepted a dig's whole remembered set for a count-of-the-still-exiled body (lower_delayedsetdmg.go)
-	delayedExile   bool          // delayedStepRemember accepted a RepeatEach body's whole remembered set for an exile-many body (Mirror-Style Master)
-	czForgetSet    bool          // a ChangeZoneAll ForgetOtherRemembered$ ran in this ability: Remembered is a many-object set (lower_changezoneall.go)
-	chains         int           // chain entries so far (every-blocker census: did a node's body get read?)
-	guardNode      string        // the top-level node guard is lowering (every-blocker census names extra refusals by it)
-	probeHead      *cards.SA     // probeBody: the refused activated ability whose body is probed (its Cost$ is no resolution cost)
-	curNode        *cards.SA     // the SA node being lowered (its Sub is the rest of the chain)
-	skipNode       *cards.SA     // a node an earlier one folded into itself, lowered to nothing (lower_lockgain.go)
-	condDefined    bool          // defined() is reading a ConditionDefined$ (lower_triggerattackers.go)
-	own            ownTgt        // the slot curNode declared itself (lower_owntarget.go)
-	mvNode         *cards.SA     // the node whose cost part may read Targeted$CardManaCost before its target (lower_targetmv.go)
-	pendMV         *pendTargetMV // a before-the-effect target-MV read awaiting the effect's slot (lower_targetmv.go)
-	chainRoot      *cards.SA     // the root of the outermost chain being lowered (chain, depth 1)
-	fbGranted      bool          // lowering a granted Firebending N trigger (lower_firegrant.go): manaEffect needs no ElementalBend marker
-	mlTrigger      bool          // lowering a Melee trigger, printed or granted (lower_meleegrant.go): its pump reads cards.MeleePumpCount
-	fbMarker       *cards.SA     // the Firebending expansion's DB$ ElementalBend node manaEffect vetted (elementalBend lowers only it)
+	firstCastSVar   string    // the SVar a static SpellCast StoreSVar of Count$YouCastThisGame writes (lower_firstcast.go)
+	firstCastTrig   int       // that trigger's index + 1: it lowers to nothing
+	stormTrig       int       // the K:Storm expansion trigger's index + 1: it lowers to nothing (lower_storm.go)
+	imprintMox      bool      // the face is the imprint-mox shape: its two static bookkeeping triggers lower to nothing (lower_imprintmox.go)
+	impPersist      bool      // the face keeps its Imprinted on the source (lower_imppersist.go)
+	impFoldExiled   bool      // every ImpPersist writer is a ChangeZone exile: IsImprinted+ExiledWithSource may fold (lower_imppersist.go)
+	cipher          bool      // the face prints K:Cipher: lowerTail appends the encode (lower_cipher.go)
+	bluffPlay       bool      // lowering the Play behind a nothing-remembered gate: ValidSA$ Spell.nonCreature+YouOwn may lower (lower_zone.go, Brazen Bluff; Yue's hand population, playOwnHand)
+	replEnter       bool      // inside an ETB replacement's ReplaceWith chain
+	exileRider      bool      // inside a dies-to-exile rider's prog: ReplacedCardLKI$CardPower may read the pre-move capture (value_repllki.go)
+	breachStage     int       // Breach the Multiverse's imprint chain: 1 the ChangeZone of Imprinted is next, 2 the Cleanup (lower_repeatgravechoice.go)
+	exileLandStage  int       // Ensign Pavel Chekov's imprint chain: 1 the Imprinted Effect is next, 2 the Cleanup (lower_repeatexilechoice.go)
+	blind           *blindDig // a blind face-down Dig whose Effect lowers next (lower_blinddig.go)
+	fdSeen          bool      // a library search exiled face down: its Effect's MayLookAt$ is the searcher's look (lower_exilefacedownmove.go)
+	grantInner      []lStatic // a station self grant's inner statics, emitted after the outer static (lower_stationgrant.go)
+	station         bool      // the face prints K:Station (lower_station.go)
+	readAhead       bool      // the face prints K:Read ahead (lower_readahead.go)
+	revealOK        bool      // the cost being read is a spell's AlternateAdditionalCost first part: Reveal<1/Spec> may lower (kernel act_revealpick.go)
+	beholdOK        bool      // the cost being read is a spell's AlternateAdditionalCost first part or a MayFlashCost extra: Behold<N/Type> may lower (kernel act_behold.go)
+	unblockedOK     bool      // the filter being read is K:Ninjutsu's Return cost: "unblocked" may lower (lower_ninjutsu.go)
+	exwSynth        bool      // the ExiledWithSource filter is synthesised for a Defined$ ExiledWith (the card's text does not name the word)
+	batchPoolOK     bool      // the trigger being lowered is a ChangesZoneAll exile line whose body picks among its batch members (lower_trigzonebatch.go kayaBatchBody)
+	wasCastOK       bool      // the filter being read is a battlefield-entering trigger's ValidCard(s)$: wasCast may lower
+	cantCastProv    bool      // the filter being read is a CantBeCast ValidCard$: wasCastFromTheirHand may lower (kernel matchSpellCardOffer)
+	tgtProv         bool      // the filter being read is a plain Counter's ValidTgts$ (TgtSpell): wasCastFromTheirHand may lower (lower_countertgtprov.go)
+	spellProvOK     bool      // the filter being read is a SpellCast ValidCard$, a spell's own ConditionPresent$ or a mana ability's Spell. RestrictValid$: the cast-provenance words may lower
+	chosenNumOK     bool      // the filter being read is a battlefield SpellCast ValidCard$ of a card that chooses a number as it enters: a "Chosen" bound may lower (lower_choosenumber.go)
+	exwOK           bool      // the filter being read is a resolution-time mover's ChangeType$: ExiledWithSource may lower
+	exwTgtOK        bool      // lowering a ChangeZone Origin$ Exile ValidTgts$: ExiledWithSource reads the ability's own source at target time
+	exwRes          bool      // lowering a resolution-time value of the source: a mana ability's Amount$ or a trigger's CheckSVar$ (the kernel's exwFlag reads ctx.src)
+	exwStatic       bool      // lowering a Mode$ Continuous static: ExiledWithSource reads the static's own source
+	srcRemStatic    bool      // lowering a token's CDA static: Remembered$CardCounters reads the creator the token remembers (lower_tokenrem.go)
+	spellBaseOK     bool      // the filter being read is a ReduceCost ValidTarget$: a Spell head may lower (lower_trigger.go)
+	trigBodyCost    bool      // the cost parser is reading a printed trigger's own body Cost$ (PayLife<X> by a value, lowerCtx.effect)
+	trigOwnCost     bool      // payInstr: the cost is a printed trigger's own Cost$ (first instruction of its body)
+	trigPayBody     bool      // the chain is lowering under a printed trigger's own IfPaid gate (Jubilant Mascot's body): support announces its targets at push
+	trigXMax        *lValue   // payInstr: the XMax$ cap of a trigger's own announced {X} cost (Shanna); nil = none read
+	trigRemX        bool      // the ImmediateTrigger's RememberSVarAmount$ X is the announced X (lower_zone.go immediateTrigger)
+	trigXPaid       bool      // the body's Count$xPaid is that announced X (set once the PayManaX cost lowered)
+	xPaidAb         *lAbility // the ability whose own cost carries {X}: a bare Amount$ X is its paid X (gorge count.go raw "X" -> Ctx.X)
+	wbOK            bool      // costParts: a Waterbend<N> part may lower (an UnlessCost$ read by unless(); payInstr gates the shape)
+	unlessCost      bool      // payInstr: the cost is an UnlessCost$ of a non-delayed body
+	unlessParse     bool      // costHand: the tokens are an UnlessCost$ (ExileFromStack)
+	wardCost        bool      // payInstr: the cost is a Ward keyword's UnlessCost$
+	unlessSubs      []usGate  // UnlessResolveSubs$ gates awaiting their chain level's end (lower_unlesssubs.go)
+	reflexMulti     bool      // lowering a NumTimes reflexive latent: a multi-pick charm may lower on it (lower_numtimes.go)
+	numTimesK       int       // lowering a NumTimes latent for the announced count k: Count$TriggerRememberAmount is k (lower_numtimes.go)
+	numTimesOpen    bool      // lowering an OPEN NumTimes latent (no AnnounceMax$): Count$TriggerRememberAmount is the parent's announced count (lower_numtimes.go)
+	remLKMVN        int       // RememberedLKI$CardManaCost reads admitted (value_remlkimv.go)
+	remLKN          int       // RememberedLKI$ P/T reads lc.value produced: refuseRemLKIPT refuses unless each one sits in an ability program (value_remlki.go)
+	flipSide        uint8     // lowering a FlipCoin branch: 1 the win block, 2 the lose block; a bare Wins/Losses read is that flip's 1/0 (lower_dice.go flipCoin)
+	flipTallyAb     *lAbility // the ability whose FlipCoin consumed RememberNumber$: its Count$RememberedNumber is the unlowered flip tally, refused (value.go)
+	p               *pool
+	name            string
+	card            *cards.Card
+	face            *cards.Face
+	out             *lCard
+	ab              *lAbility     // the ability being lowered
+	mode            int           // the charm mode being lowered (-1 none)
+	chainT          []int         // target slots declared by the current SA chain, in order
+	setOK           bool          // lowering an api whose kop op takes a RefSet subject: definedSet may return rSet (lower_definedset.go)
+	setAPIName      string        // the api setOK was marked for (lower_definedset.go setUnionObjects)
+	inSet           bool          // definedSet is reading one of its parts through defined: the catch-all refuses bare
+	remTgt          int           // target slots a Pump RememberObjects$ ThisTargetedCard remembered (bit per slot; lower_remembered.go)
+	condDone        bool          // the node's Condition*$ was lowered into its op (ChangeSpeed): nodeCondition skips it once
+	atRes           bool          // the node being lowered declares its targets mid-resolution
+	depth           int           // chain nesting (1: the ability's own chain)
+	head            bool          // the node being lowered heads its chain
+	inGroup         bool          // lowering a Mobilize group program's body (SacrificeDelayed is legal)
+	groupMany       bool          // ... of Mobilize 3-4: the DpMany program, SacrificeDelayed reads up to four objects
+	delayedSetDmg   bool          // delayedRemember accepted a dig's whole remembered set for a count-of-the-still-exiled body (lower_delayedsetdmg.go)
+	delayedSetGrave bool          // delayedRemember accepted a dig's whole remembered set for Glimpse the Impossible's body: the still-exiled ones to the graveyard, a token each (lower_delayedsetgrave.go)
+	inSetGrave      bool          // lowering that body
+	delayedExile    bool          // delayedStepRemember accepted a RepeatEach body's whole remembered set for an exile-many body (Mirror-Style Master)
+	czForgetSet     bool          // a ChangeZoneAll ForgetOtherRemembered$ ran in this ability: Remembered is a many-object set (lower_changezoneall.go)
+	chains          int           // chain entries so far (every-blocker census: did a node's body get read?)
+	guardNode       string        // the top-level node guard is lowering (every-blocker census names extra refusals by it)
+	probeHead       *cards.SA     // probeBody: the refused activated ability whose body is probed (its Cost$ is no resolution cost)
+	curNode         *cards.SA     // the SA node being lowered (its Sub is the rest of the chain)
+	skipNode        *cards.SA     // a node an earlier one folded into itself, lowered to nothing (lower_lockgain.go)
+	condDefined     bool          // defined() is reading a ConditionDefined$ (lower_triggerattackers.go)
+	own             ownTgt        // the slot curNode declared itself (lower_owntarget.go)
+	mvNode          *cards.SA     // the node whose cost part may read Targeted$CardManaCost before its target (lower_targetmv.go)
+	pendMV          *pendTargetMV // a before-the-effect target-MV read awaiting the effect's slot (lower_targetmv.go)
+	chainRoot       *cards.SA     // the root of the outermost chain being lowered (chain, depth 1)
+	fbGranted       bool          // lowering a granted Firebending N trigger (lower_firegrant.go): manaEffect needs no ElementalBend marker
+	mlTrigger       bool          // lowering a Melee trigger, printed or granted (lower_meleegrant.go): its pump reads cards.MeleePumpCount
+	fbMarker        *cards.SA     // the Firebending expansion's DB$ ElementalBend node manaEffect vetted (elementalBend lowers only it)
 	// digImprinted: this chain's DigUntil imprinted its found card and
 	// remembered every revealed card, Jodah's shape (lower_digimprint.go): the
 	// Play of the Imprinted card and the random-order bottom of the
@@ -417,6 +419,13 @@ type lowerCtx struct {
 	// damage to a player lowers: ControlledBy Spawner>TriggeredTarget is the
 	// opponent (lower_filterwords.go)
 	spawnDmg bool
+	// reflexLeft: the reflexive latent being lowered was spawned by its
+	// source's own leaves-the-battlefield trigger, so the source had already
+	// left when gorge minted it: no departure snapshot binds to it
+	// (bindSourceLKI finds neither a sourceCharLKI nor a triggerLKI entry),
+	// and its "its power" reads the card where it now is (Cyclops
+	// Superconductor's reflexive damage from a Cursed Mirror copy: 0)
+	reflexLeft bool
 	// spawnAtk while an ImmediateTrigger body spawned by Card.Self's Attacks
 	// trigger lowers: ControlledBy Spawner>TriggeredDefendingPlayer is the
 	// attack's defending player (lower_filterwords.go)
@@ -3843,7 +3852,7 @@ func (lc *lowerCtx) lowerAbility(sa *cards.SA) error {
 			// battlefield ability whose value reads no target (the offer and
 			// the charge then read one amount) is modelled
 			// (lower_ownreduce.go).
-			if err := lc.ownReduce(ab, cost, v); err != nil {
+			if err := lc.ownReduce(ab, cost, v, ps); err != nil {
 				return err
 			}
 		}

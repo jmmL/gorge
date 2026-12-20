@@ -233,6 +233,36 @@ func (s *State) availCtr(k *prep, p uint8, av *avail) {
 	}
 }
 
+// widenPipCtrSecond widens, in a pip ask's census, the unit of each of p's
+// activatable sources whose later {T} counter-cost ability (Solar
+// Transformer's "{T}, pay {E}: add one mana of any color" beside its plain
+// {C}) the window can take: gorge's announceFeasible prices a face against
+// the sources the window can activate, so the one tap makes either
+// production (CR 605.3b). The planner's census leaves the second ability
+// out; only the pip ask's reach reads it (Rush of Inspiration's {U/R}{U/R}
+// paid {R}{R} through the energy ability).
+func (s *State) widenPipCtrSecond(k *prep, p uint8, av *avail) {
+	if !k.ctrMana || DebugNoCtrMana {
+		return
+	}
+	for b := s.scriptCtr(k, p); b.any(); b = b.rest() {
+		sl := b.first()
+		c := s.cardAt(sl)
+		a := k.ctrAbOf(c)
+		if !k.ctrSecond(c) || a.Cost.Flags&kop.CostTap == 0 || a.ManaEach || sacCtrManaAb(a) || kop.StoreManaAb(a) {
+			continue
+		}
+		cols, n := tapXUnit(a)
+		own := &k.cards[c]
+		if n != 1 || own.manaN != 1 {
+			continue
+		}
+		if m := s.srcMaskAt(own, sl); av.removeWide(m, 1) {
+			av.addUnits(m|cols, 1)
+		}
+	}
+}
+
 // addCtrUnits adds counter-cost ability a's mana to av: every colour at once
 // for the all-at-once shape (Ramos), else one unit of its fixed colour.
 func addCtrUnits(av *avail, a *kop.Ability) {

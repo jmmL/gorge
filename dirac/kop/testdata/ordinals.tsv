@@ -1301,6 +1301,7 @@ ReplCopyFirstToken	ReplKind	38
 ReplCount	ReplKind	41
 ReplCtrAny	int16	-1
 ReplCtrAnyYou	int16	-2
+ReplCtrEnergyYou	int16	-3
 ReplDamageHealFirst	ReplKind	37
 ReplDamagePlus	ReplKind	16
 ReplDestroyHeal	ReplKind	32
@@ -1744,6 +1745,7 @@ TfSecondDraw	TrigFlags	32
 TfSelf	TrigFlags	2
 TfToPlayer	TrigFlags	8
 TgfActOnly	TargetFlags	32768
+TgfAnyPerm	TargetFlags	4194304
 TgfAtResolution	TargetFlags	32
 TgfAttachedToT0	TargetFlags	16
 TgfBoundsV	TargetFlags	512

@@ -288,6 +288,7 @@ const (
 	vCardBasePower       // the source's base power before counters and pumps (Count$CardBasePower, kop.ExCardBasePower; value_basepower.go)
 	vCountTgtEntry       // the object targets, matching F, of the spell or ability the evaluating entry targets (Count$... over TargetedByTarget$Valid <spec>; kop.ExCountTgtEntry; dirac/tgt_nestedcount.go)
 	vCardAttacks         // the times the source (an AffectedX static: each affected creature) attacked this turn (Count$CardNumAttacksThisTurn, kop.ExCardNumAttacksThisTurn; dirac/value_attacktally.go)
+	vEnergyRemoved       // the energy the controller paid or lost this turn (Count$CountersRemovedThisTurn ENERGY You, kop.ExCountersRemovedThisTurn; dirac/value_energypaid.go)
 	vCount_
 )
 
@@ -361,6 +362,7 @@ var valNames = [...]string{
 	vLeftZone:            "LeftZone",
 	vCastFromGrave:       "CastFromGrave",
 	vCtrAdded:            "CtrAdded",
+	vEnergyRemoved:       "EnergyRemoved",
 	vExiledWithN:         "ExiledWithN",
 	vConverge:            "Converge",
 	vExileTypes:          "ExileTypes",
@@ -1159,17 +1161,18 @@ type lAbility struct {
 	Sorcery         bool
 	Zone            int // activation zone (battlefield unless graveyard/hand)
 	Loyalty         bool
-	Exhaust         bool    // Exhaust$ True (CR 702.177a): the AbilityCast class test (kop.Ability.Exhaust)
-	CantCopy        bool    // CantCopy$ True: "this ability can't be copied" (kop.Ability.CantCopy)
-	CmdOnly         bool    // ActivationGameTypes$ naming Commander: offered only in a Commander game (kop.Ability.CmdOnly; lower_lifeident.go)
-	Limit           int     // activations per game (0 = unlimited)
-	Once            int     // the ordinal among the card's activate-only-once abilities (1..3; 0 = none)
-	EvidenceTargets bool    // CollectEvidence<X> with SVar:X AllTargeted$CardManaCost (a spell's mandatory additional cost; kop.EvidenceTargetsMV)
-	PowerUp         bool    // PowerUp$ True (CR 702.193): once per object stint, cost reduced on its entry turn
-	TurnOnce        bool    // ActivationLimit$ 1: once each turn
-	AnyAct          bool    // Activator$ Player: any player may activate it (lower_anyactivator.go)
-	Reduce          *lValue // ReduceCost$: the generic reduction of an activated ability's own cost (lower_ownreduce.go)
-	ActCond         lCond   // CheckSVar$/SVarCompare$: activate only if (CR 602.5b)
+	Exhaust         bool      // Exhaust$ True (CR 702.177a): the AbilityCast class test (kop.Ability.Exhaust)
+	CantCopy        bool      // CantCopy$ True: "this ability can't be copied" (kop.Ability.CantCopy)
+	CmdOnly         bool      // ActivationGameTypes$ naming Commander: offered only in a Commander game (kop.Ability.CmdOnly; lower_lifeident.go)
+	Limit           int       // activations per game (0 = unlimited)
+	Once            int       // the ordinal among the card's activate-only-once abilities (1..3; 0 = none)
+	EvidenceTargets bool      // CollectEvidence<X> with SVar:X AllTargeted$CardManaCost (a spell's mandatory additional cost; kop.EvidenceTargetsMV)
+	PowerUp         bool      // PowerUp$ True (CR 702.193): once per object stint, cost reduced on its entry turn
+	TurnOnce        bool      // ActivationLimit$ 1: once each turn
+	AnyAct          bool      // Activator$ Player: any player may activate it (lower_anyactivator.go)
+	Reduce          *lValue   // ReduceCost$: the generic reduction of an activated ability's own cost (lower_ownreduce.go)
+	ReduceMana      *manaCost // a mana-cost ReduceCost$ (Kami of Jealous Thirst's {4}{B}): Reduce is then its ReduceAmount$ count
+	ActCond         lCond     // CheckSVar$/SVarCompare$: activate only if (CR 602.5b)
 	Targets         []lTarget
 	Modes           int  // charm: number of modes to choose from
 	GenericChoice   bool // a triggered api:GenericChoice charm: each mode opens with its UnlessCost$ (kop.AfCharmTrigger)
@@ -1661,6 +1664,7 @@ type lCard struct {
 	Wither              bool     // printed K:Wither (CR 702.80)
 	Banding             bool     // printed K:Banding (CR 702.22): CardDef.Banding, no KwMask bit is free
 	UmbraArmor          bool     // printed K:Umbra armor (CR 702.89a): CardDef.UmbraArmor
+	UmbraIfCtrl         bool     // umbra armor only while the Aura's controller controls the enchanted creature (Dog Umbra): CardDef.UmbraIfCtrl
 	Dredge              uint8    // printed K:Dredge:N (CR 702.52a): CardDef.Dredge
 	AloneAtk            bool     // the printed can't-attack-alone keyword (CR 506.5)
 	AloneBlk            bool     // the printed can't-block-alone keyword, and the compound's block half (CR 506.5)

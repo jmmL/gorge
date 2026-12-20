@@ -817,6 +817,12 @@ const DpTrack = 2
 // creatures (ChangeZoneAll ForgetOtherRemembered$).
 const DpMany = 3
 
+// DpManyIfExiled is DpMany with an intervening-if on the set: the program
+// fires only while at least one carried object is still the same object in
+// exile (gorge PresentZone$ Exile | IsPresent$ Card.IsTriggerRemembered;
+// Glimpse the Impossible). A value, tested before DpMany and DpGroup.
+const DpManyIfExiled = 11
+
 // DpDiesYou is OpDelayedProgram B's value (A = DelayDiesThisTurn only; bit 2,
 // clear of DpGroup and DpTrack) for "when it dies under your control this
 // turn" (ValidCard$ Card.IsTriggerRemembered+YouCtrl): the registration fires

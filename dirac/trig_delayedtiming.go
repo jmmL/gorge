@@ -100,6 +100,9 @@ func (s *State) fireDelayedWhen(k *prep, at int) {
 		if DebugDelayYourEndStepOff && d.ext == dpExtYourEndStep {
 			continue // TestWillRikerMutation: the due program is dropped unrun
 		}
+		if d.n&dpMany != 0 && d.n&dpCountMask == dpManyGated && !s.dpManyAnyExiled(&d) {
+			continue // the intervening-if: none of the set is still exiled (trig_delayedsetgrave.go)
+		}
 		m := s.npend
 		ro, remVer, remSet := s.delayRem(k, &d)
 		var amt int16

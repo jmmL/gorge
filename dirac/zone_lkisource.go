@@ -1,5 +1,7 @@
 package dirac
 
+import "github.com/adams-shaun/gorge/dirac/kop"
+
 // The departure snapshot of an ability's source (CR 608.2h; gorge
 // bindSourceLKI). A permanent that leaves the battlefield while one of its
 // abilities is on the stack, pending, resolving or being built is snapshot
@@ -137,4 +139,14 @@ func (s *State) srcDepartRecFresh(e *stackEntry) *lkiRec {
 		}
 	}
 	return nil
+}
+
+// reflexSrcLKI reports that ability e's own snapshot names its source and the
+// source is off the battlefield: a reflexive trigger it spawns reads that
+// snapshot for its source's characteristics (gorge carries the parent's
+// source LKI into the reflexive; Cyclops Superconductor's "damage equal to
+// its power" after it died, CR 608.2h).
+func (s *State) reflexSrcLKI(e *stackEntry) bool {
+	return e.kind != seSpell && e.li != 0 && e.obj != NoObj && s.lk(e.li).obj == e.obj &&
+		s.objs[e.obj].zone != kop.ZoneBattlefield
 }

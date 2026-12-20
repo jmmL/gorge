@@ -488,6 +488,7 @@ type player struct {
 	scry        uint8           // this turn: scry instructions in bits 0-3, surveil instructions in bits 4-7 (one byte: it fills padding)
 	sac         [3]uint8        // this turn: [sacAll] every sacrifice, [sacArtifact] artifact cards, [sacFood] Food cards
 	disc        uint8           // cards this player discarded this turn
+	enPaid      uint8           // this turn: energy this player paid or lost (ExCountersRemovedThisTurn; value_energypaid.go; saturates at 255)
 	cmd         Obj             // this seat's commander (CR 903.3), NoObj none; set at Init (zone_cmdinit.go); a partner is the cold cmdPartner record (zone_cmdpartner.go)
 	cmdCast     uint8           // times the commander was cast from the command zone (CR 903.8)
 	cmdAsk      uint8           // commander bookkeeping byte for the command-zone replacement

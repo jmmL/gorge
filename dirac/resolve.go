@@ -35,6 +35,23 @@ func (s *State) targetStillLegal(k *prep, e *stackEntry, i int) bool {
 			// spec): the board may have changed since the target was chosen
 			return false // tgt_thanactive.go
 		}
+		if t := tspecE(s.k(), e, i); t != nil && t.Kind == kop.TgtPlayer && t.Filter != 0 {
+			// the you/opponent word is judged again from the entry's
+			// controller (CR 608.2b; gorge's recheck of the full spec): a
+			// copy whose new target is its own controller under "target
+			// opponent" (Flare of Duplication copying Bloodsoaked Insight)
+			// is countered on resolution
+			switch s.k().t.Filters[t.Filter].Ctrl {
+			case kop.CtrlYou:
+				if pp != e.ctrl {
+					return false
+				}
+			case kop.CtrlOpp:
+				if pp == e.ctrl {
+					return false
+				}
+			}
+		}
 		return !s.pl[pp].lost
 	}
 	if isStackTarget(code) {
@@ -1022,6 +1039,29 @@ func (s *State) value(k *prep, v kop.ValueRef) int {
 		return int(s.pl[e.ctrl].lifeGained)
 	case kop.VSelfPower, kop.VSelfToughness:
 		sl := s.objRef(k, kop.RefSelf)
+		if sl == NoSlot && (v.N == 1 || v.N == 2) && e.obj != NoObj {
+			// a reflexive trigger its source's own leaves trigger minted
+			// (kgen lowerCtx.reflexLeft): gorge carries the dies trigger's
+			// own zone-change snapshot of the source (bindSourceLKI's
+			// triggerLKI arm), so Cyclops Superconductor that died pumped
+			// by prowess deals 3; a Cursed Mirror that died a copy of it
+			// gets no binding and reads the card where it now is, a
+			// 0-power artifact card in the graveyard
+			// N 2 (a Mentor target's bound, kgen lower_mentor.go) is always
+			// the live read
+			if v.N == 1 && e.li != 0 && s.lk(e.li).obj == e.obj && s.lk(e.li).bits&lkiCopy == 0 {
+				r := s.lk(e.li)
+				if v.K == kop.VSelfPower {
+					return int(r.power)
+				}
+				return int(r.tough)
+			}
+			pw, t := s.objPT(k, e.obj, NoSlot)
+			if v.K == kop.VSelfPower {
+				return pw
+			}
+			return t
+		}
 		if sl == NoSlot {
 			if e.obj != NoObj && (e.kind == seSpell || s.objs[e.obj].ver != e.srcVer+1) {
 				// not a departed source's last known P/T: the card itself

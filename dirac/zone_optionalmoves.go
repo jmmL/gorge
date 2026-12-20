@@ -57,6 +57,15 @@ func (s *State) optMoveRememberedAsks(k *prep, in, next *kop.Instr) bool {
 // AkDone ending it early, and a pick is not offered again.
 const chooseLibUpTo = 3
 
+// chooseLibOne is the mandatory single pick over the same window (Planar
+// Genesis: "put a card from among them into your hand", gorge's KChoose
+// Min = Max = 1 over the remembered library cards): the cards alone, no
+// Done, and the one pick closes it (chooseLibAnswer with B = 1).
+const chooseLibOne = 15
+
+// libWindowMode reports whether c is one of the library window picks.
+func libWindowMode(c uint16) bool { return c == chooseLibUpTo || c == chooseLibOne }
+
 // StallOptMoves: more library picks than the chosen set holds (unreachable
 // below the kgen cap of two; loud, never a silent spill).
 const StallOptMoves = 97
@@ -67,7 +76,7 @@ func init() { stallNames[StallOptMoves] = "optmoves" }
 // f among the top A cards of player p's library, top-down.
 func (s *State) libWindowCands(k *prep, f kop.FilterID, p uint8, d *Decision) int {
 	in := &s.prog(k)[s.res.pc]
-	if in.C != chooseLibUpTo {
+	if !libWindowMode(uint16(in.C)) {
 		return 0
 	}
 	pl := &s.pl[p]

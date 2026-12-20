@@ -174,7 +174,7 @@ r/riku_and_riku.txt
 r/riku_of_two_reflections.txt
 r/rimefire_torque.txt
 r/rings_of_brighthearth.txt
-r/rootha_mercurial_artist.txt
+r~ha_mercurial_artist.txt
 r/rowan_kenrith.txt
 r/rowan_scholar_of_sparks_will_scholar_of_frost.txt
 r/rowans_talent.txt

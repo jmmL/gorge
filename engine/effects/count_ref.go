@@ -316,7 +316,7 @@ func evalRememberedOK(h Host, c *Ctx, body string, depth int) (int32, bool) {
 // again (Thorin, Mountain-king's ImmediateTrigger remembers the creature the
 // equipment went onto, which is Thorin, the object whose entering fired it).
 func rememberedExcludingCapture(h Host, c *Ctx) []state.Target {
-	if len(c.Captured) == 0 || c.Reflexive {
+	if len(c.Captured) == 0 || c.Reflexive || c.CaptureForgotten {
 		return c.Remembered
 	}
 	if len(c.DelayedRemembered) > 0 && sameTargets(c.Captured, c.DelayedRemembered) && !c.RememberWriterAbove {

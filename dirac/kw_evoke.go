@@ -72,6 +72,7 @@ func prepEvoke(t *kop.Table, g *genPrep) {
 			g.anyEvoke, g.anyColSpent = true, true
 		}
 	}
+	prepAdamantC(t, g)
 }
 
 // evoked reports whether e is a spell cast for its evoke cost.
@@ -211,7 +212,11 @@ func (s *State) exAdamant(k *prep, x *kop.Expr, ctx evalCtx) int {
 		// the printed colour index reads as the colour-word statics rewrite
 		// the source's face (static_colorwords.go cwAdamantCol): the Adamant$
 		// colour the spell's or the source's rewritten text names
-		n = spcCount(s.spellSpc(ctx.src), uint(s.cwAdamantCol(k, ctx.src, uint8(x.N&7))))
+		if x.N&7 == kop.AdamantColorless {
+			n = s.spentC(ctx.src) // kw_adamantcolorless.go
+		} else {
+			n = spcCount(s.spellSpc(ctx.src), uint(s.cwAdamantCol(k, ctx.src, uint8(x.N&7))))
+		}
 	}
 	holds := n >= int(x.N>>3&3)
 	if st := DebugEvokeStats; st != nil {

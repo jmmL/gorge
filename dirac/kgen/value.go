@@ -812,6 +812,17 @@ func (lc *lowerCtx) svarValue(body string, depth int) (lValue, error) {
 			return v, nil
 		}
 		if rest == "CardManaCost" {
+			if lc.remembersSacrificed() {
+				// the set a RememberSacrificed$ Sacrifice wrote: gorge
+				// remembers each sacrificed permanent's last-known
+				// information, so a copy reads the mana value it had as
+				// it left (Birthing Ritual over a Copycrook copy; CR
+				// 608.2h). The kernel sums it at the sacrifice
+				// (vRemLKIPT N 3, value_remlki.go pairs the writer)
+				lc.remLKN++
+				v = lValue{Kind: vRemLKIPT, N: 3}
+				break
+			}
 			// gorge evalRefProperty: the remembered objects' mana values
 			// summed (kernel rememberedMV)
 			v = lValue{Kind: vMVOf, Ref: lRef{Kind: rRemembered}}
@@ -1314,8 +1325,14 @@ func (lc *lowerCtx) countValue(rest string, depth int) (lValue, error) {
 	case "YourStartingLife":
 		return lValue{Kind: vStartingLife}, nil
 	case "CardPower":
+		if lc.reflexLeft && lc.ab != nil && lc.ab.Latent {
+			return lValue{Kind: vPowerOf, Ref: lRef{Kind: rSelf}, N: 1}, nil // the live read (lowerCtx.reflexLeft)
+		}
 		return lValue{Kind: vPowerOf, Ref: lRef{Kind: rSelf}}, nil
 	case "CardToughness":
+		if lc.reflexLeft && lc.ab != nil && lc.ab.Latent {
+			return lValue{}, refuse("CardToughness of a source that left before its reflexive trigger")
+		}
 		return lValue{Kind: vToughnessOf, Ref: lRef{Kind: rSelf}}, nil
 	case "CardBasePower":
 		return lValue{Kind: vCardBasePower}, nil // the source's base power (value_basepower.go)
@@ -1501,6 +1518,16 @@ func (lc *lowerCtx) countValue(rest string, depth int) (lValue, error) {
 			return lValue{}, err
 		}
 		return lValue{Kind: vLeftZone, Zone: uint8(kop.ZoneBattlefield), F: f}, nil
+	}
+	if arg, ok := strings.CutPrefix(rest, "CountersRemovedThisTurn "); ok {
+		// the player form gorge reads (rules host_turn_ledger.go): the
+		// energy the controller paid or lost this turn (Izzet
+		// Generatorium's gate, Blaster Hulk's discount); other kinds and
+		// players have no tally here
+		if !strings.EqualFold(arg, "ENERGY You") {
+			return lValue{}, refuse("Count$CountersRemovedThisTurn %s", arg)
+		}
+		return lValue{Kind: vEnergyRemoved}, nil
 	}
 	if arg, ok := strings.CutPrefix(rest, "CountersAddedThisTurn "); ok {
 		return lc.ctrAddedValue(arg) // value_countersadded.go

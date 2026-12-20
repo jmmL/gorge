@@ -17,7 +17,7 @@ func TestMoveCounterAll(t *testing.T) {
 	pa := &s.perms[sc.slot(a)]
 	pa.addCtrN(s, int(kop.CtrP1P1), 3)
 	pa.addCtrN(s, int(kop.CtrLoyalty), 2)
-	pa.addCtrN(s, int(kop.CtrShield), 1) // the regen marker: gorge's InternalCounterMarker, no counter to move
+	pa.addCtrN(s, int(kop.CtrShield), 1) // a real shield counter (CR 122.1c): it moves (the regen marker is pfRegen, f3cb82224e)
 	s.res.e.ctrl, s.res.e.obj, s.res.e.srcVer = 0, a, s.objs[a].ver
 	s.res.e.trigObj = b
 	in := kop.Instr{Op: kop.OpMoveCounterAll, Obj: kop.RefTriggerObj, C: int16(kop.RefSelf)}
@@ -25,8 +25,8 @@ func TestMoveCounterAll(t *testing.T) {
 	if s.perms[sc.slot(a)].ctrLow(int(kop.CtrP1P1)) != 0 || s.perms[sc.slot(a)].ctrN(s, int(kop.CtrLoyalty)) != 0 {
 		t.Fatal("every kind should leave the origin")
 	}
-	if s.perms[sc.slot(a)].ctrN(s, int(kop.CtrShield)) != 1 {
-		t.Fatal("the regeneration shield moved")
+	if s.perms[sc.slot(a)].ctrN(s, int(kop.CtrShield)) != 0 || s.perms[sc.slot(b)].ctrN(s, int(kop.CtrShield)) != 1 {
+		t.Fatal("the shield counter should move with the rest")
 	}
 	if s.perms[sc.slot(b)].ctrLow(int(kop.CtrP1P1)) != 3 || s.perms[sc.slot(b)].ctrN(s, int(kop.CtrLoyalty)) != 2 {
 		t.Fatal("every kind should reach the destination")

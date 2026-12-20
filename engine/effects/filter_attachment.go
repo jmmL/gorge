@@ -199,6 +199,11 @@ func modifiedPermanentCtx(g *state.Game, o *state.Object, sc *SpecContext) bool 
 	if o == nil {
 		return false
 	}
+	if sc != nil && sc.ModifiedLKI != nil {
+		if m, ok := sc.ModifiedLKI[o.ID]; ok {
+			return m // the sacrifice's snapshot (CR 608.2h)
+		}
+	}
 	for _, c := range o.Counters {
 		// The engine's internal status markers ("Shield", "Deathtouched") ride
 		// Object.Counters but are not counters (CR 122.1), so they do not make

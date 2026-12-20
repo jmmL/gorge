@@ -773,7 +773,11 @@ func (c *lClause) prop(p string, knownSub func(string) bool) error {
 		// gorge predicates["YourTeamCtrl"] reads YouCtrl: gorge models no
 		// teams, so a player's team is that player alone (Combo Attack)
 		return c.setWho(&c.Ctrl, whoYou)
-	case "OppCtrl", "YouDontCtrl":
+	case "OppCtrl", "YouDontCtrl", "ControlledBy Player.Other":
+		// gorge reads ControlledBy Player.Other through its player-spec
+		// evaluator: a controller other than the evaluating player, which
+		// with no teams is an opponent (Dog Umbra's "another player
+		// controls enchanted creature")
 		return c.setWho(&c.Ctrl, whoOpp)
 	case "YouOwn":
 		return c.setWho(&c.Owner, whoYou)

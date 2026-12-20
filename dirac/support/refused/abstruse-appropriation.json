@@ -1,0 +1,13 @@
+{
+  "card": "Abstruse Appropriation",
+  "class": "lockstep",
+  "why": "the owner's any-type cast from exile picks a different land for a coloured pip than gorge's planner (hand-reserve ordering under the any-type rider)",
+  "repro": {
+    "pool": "std-mh3",
+    "surface": "autopay",
+    "seed": 1,
+    "pair": 1311,
+    "policy": "random",
+    "mulligans": 0
+  }
+}

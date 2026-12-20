@@ -433,8 +433,9 @@ var counterKinds = map[string]kop.CounterKind{
 	"REVIVAL": kop.CtrRevival, "STASH": kop.CtrStash, classLevelCounter: kop.CtrLevel,
 	"CHARGE": kop.CtrCharge, "OIL": kop.CtrOil, "SPORE": kop.CtrSpore, "QUEST": kop.CtrQuest,
 	"VERSE": kop.CtrVerse, "GROWTH": kop.CtrGrowth, "FUSE": kop.CtrFuse, "STORY": kop.CtrStory,
-	"VOW":          kop.CtrVow,    // Promise of Loyalty's named counter (CR 122.1)
-	"Flying":       kop.CtrFlying, // CR 122.1b keyword counter (the featurized kind)
+	"VOW":          kop.CtrVow,     // Promise of Loyalty's named counter (CR 122.1)
+	"Exalted":      kop.CtrExalted, // CR 122.1b keyword counter: each is an exalted instance (lower_exaltedgrant.go; dirac kw_exaltedctr.go)
+	"Flying":       kop.CtrFlying,  // CR 122.1b keyword counter (the featurized kind)
 	"First Strike": kop.CtrFirstStrike, "Double Strike": kop.CtrDoubleStrike, "Deathtouch": kop.CtrDeathtouch,
 	"Haste": kop.CtrHaste, "Hexproof": kop.CtrHexproof, "Indestructible": kop.CtrIndestructible,
 	"Lifelink": kop.CtrLifelink, "Menace": kop.CtrMenace, "Reach": kop.CtrReach, "Shadow": kop.CtrShadow,
@@ -1224,6 +1225,7 @@ func (cb *cardBuilder) record() error {
 	d.AllCreatureTypes = c.Changeling
 	d.Evasion = c.Evasion
 	d.Wither, d.Banding, d.UmbraArmor, d.Dredge = c.Wither, c.Banding, c.UmbraArmor, c.Dredge
+	d.UmbraIfCtrl = c.UmbraIfCtrl
 	d.AloneAtk = c.AloneAtk
 	d.AloneBlk = c.AloneBlk
 	d.Engines = c.Engines
@@ -2568,7 +2570,7 @@ func (cb *cardBuilder) value(v lValue) (kop.ValueRef, error) {
 	case v.Kind == vTriggerAmount && plain:
 		return kop.ValueRef{K: kop.VTriggerAmount}, nil
 	case v.Kind == vPowerOf && plain && v.Ref.Kind == rSelf:
-		return kop.ValueRef{K: kop.VSelfPower}, nil
+		return kop.ValueRef{K: kop.VSelfPower, N: int16(v.N)}, nil // N 1: the live read, no departure snapshot
 	case v.Kind == vPowerOf && plain && v.Ref.Kind == rTarget && v.Ref.N == 0:
 		return kop.ValueRef{K: kop.VTargetPower}, nil
 	case v.Kind == vToughnessOf && plain && v.Ref.Kind == rTarget && v.Ref.N == 0:
@@ -2616,6 +2618,7 @@ var exprKinds = map[valKind]kop.ExprKind{
 	vHandSizeOf: kop.ExHandSizeOf, vCountExile: kop.ExCountExile, vExileTypes: kop.ExCountExile, vOppsLostLife: kop.ExOppsLostLife, vMVOf: kop.ExMVOf, vNotOwnLibMV: kop.ExNotOwnLibMV, vRemEachOwnNonLand: kop.ExRemEachOwnNonLand, vRemEachOwn: kop.ExRemEachOwnNonLand,
 	vCountAtLeast:      kop.ExCountAtLeast,
 	vCountTgtEntry:     kop.ExCountTgtEntry,
+	vEnergyRemoved:     kop.ExCountersRemovedThisTurn,
 	vDelayedExileCount: kop.ExDelayedExileCount,
 	vPromisedGift:      kop.ExPromisedGift, vResolvedThisTurn: kop.ExResolvedThisTurn,
 	vThisTurnCast: kop.ExThisTurnCast,

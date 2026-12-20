@@ -954,6 +954,34 @@ func windowFallbackCol(pc *pcard, mask uint8) int {
 	return bits.TrailingZeros8(mask)
 }
 
+// windowFixedFirstCol is the colour of a multi-ability source's fixed first
+// ability when the window answers its first ability: gorge's ability ask lists
+// the abilities in order, and payexec.WindowAnswer takes the first activation
+// unless a flattened Combo option carries a colour symbol. A fixed one-colour
+// first ability beside a later any-colour one (Nightshade Dryad's {C} beside
+// its any colour; Decree of Justice's cycling X payment, exp 179 ev5) answers
+// that colour, not the lowest of the source's mask.
+func (s *State) windowFixedFirstCol(k *prep, sl Slot, pc *pcard) (int, bool) {
+	if !pc.manaMulti || pc.manaChosen || pc.painCol != 0 || pc.manaAb < 0 || pc != &k.cards[s.cardAt(sl)] {
+		return 0, false
+	}
+	c := &k.t.Cards[s.cardAt(sl)]
+	first := c.Abilities[pc.manaAb].ManaColors
+	if first == 0 || first&(first-1) != 0 || first&^(kop.ColAny|kop.ColC) != 0 {
+		return 0, false
+	}
+	for j := int(pc.manaAb) + 1; j < len(c.Abilities); j++ {
+		a := &c.Abilities[j]
+		if a.Kind != kop.AbMana || a.AFlags&kop.AfLatent != 0 {
+			continue
+		}
+		if m := a.ManaColors; m != kop.ColAny && m&(m-1) != 0 || a.ManaColOrd != 0 {
+			return 0, false // a flattened Combo's symbol options answer first
+		}
+	}
+	return bits.TrailingZeros8(uint8(first)), true
+}
+
 // windowColOwed is windowCol for a cost whose shortfall the pool is measured against as owed:
 // cost less the restricted mana the payment may spend (windowOwedCost). cost is the full
 // (raw) cost: the helpers that price the restricted pool themselves (windowDemand,
@@ -961,6 +989,9 @@ func windowFallbackCol(pc *pcard, mask uint8) int {
 func (s *State) windowColOwed(k *prep, p uint8, cost, owed *kop.ManaCost, sl Slot, pc *pcard, anyColor, noOwed bool) int {
 	mask := s.windowOwnMask(k, sl)
 	col := windowFallbackCol(pc, mask)
+	if c0, ok := s.windowFixedFirstCol(k, sl, pc); ok && mask&(1<<c0) != 0 {
+		col = c0
+	}
 	if anyColor {
 		col = s.windowAnyColour(p, owed, mask, pc.manaMulti)
 	} else if !noOwed {
@@ -3236,6 +3267,16 @@ func (s *State) lowerWitnessEx(k *prep, p uint8, excl Obj) {
 	}
 	s.g.noTgtRed = false
 	s.witnessAtCheapest(k, p, &cost, &av)
+	if any != 0 && cost.Hyb[0] == 0 && !av.affords(&cost, pipMaskOf(&cost), 0) {
+		// the cheapest either-or part (an AlternateAdditionalCost's mana
+		// branch) can add pips the printed census above never priced: Feed
+		// the Cycle's {B} beside {1}{B}, cast from Cruelclaw's Heist's exile
+		// with one Swamp and two Plains. Under an any-type rider gorge's
+		// witness then plans the rider's price (pay.PlanManaUnderRider,
+		// CR 609.4b), so the taps fund the folded cost rather than printed
+		// pips no source pays ("autopay found no plan")
+		cost = planUnderRider(cost, true, anyColor)
+	}
 	var L uint8
 	var lent [kop.NumManaKinds]uint8 // the restricted units rbTake lends the plan (CR 106.6)
 	if s.rbAny(SeatIx(p)) && s.bld().e.kind == seSpell {
@@ -4053,6 +4094,13 @@ func (s *State) manaStep(k *prep) bool {
 			}
 		}
 		s.bld().bfl |= bflManaStep
+		if k.gen != nil && (k.gen.anyAbReduce || k.gen.anyOwnReduce) && a.Cost.Mana.X == 0 && a.Cost.Flags&kop.CostPowerUp == 0 && !k.gen.anyWaterbend {
+			// CR 601.2f: the total cost is locked before the mana abilities
+			// run (601.2g), as for a spell: a Treasure sacrificed for mana
+			// stays counted by the reduction it fed (Etherium Pteramander's
+			// "{1} less for each other artifact you control")
+			s.bld().bfl |= bflCostFixed
+		}
 		switch {
 		case s.convActRoute(k, e, cost):
 			// the floating pool pays under the any-colour conversion: nothing to tap (mana_convertcreature.go)

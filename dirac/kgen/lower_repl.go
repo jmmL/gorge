@@ -716,6 +716,9 @@ func (lc *lowerCtx) addCounterRepl(rp *params, w *cards.SA, rl *lRepl) error {
 		return refuse("repl-hard: AddCounter ActiveZones")
 	}
 	if _, ok := rp.get("ValidPlayer"); ok {
+		if rp.str("ValidCounterType") == "ENERGY" {
+			return lc.energyPlusRepl(rp, w, rl) // lower_counterrepl.go
+		}
 		return lc.onePoisonRepl(rp, w, rl) // lower_delayed.go
 	}
 	if _, ok := rp.get("ValidSource"); ok {
