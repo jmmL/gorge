@@ -1,6 +1,7 @@
 package adapter
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -94,7 +95,13 @@ func (g *Game) priorityEntry(p uint8, x dirac.Action) entry {
 	case canon.ActPlayLand:
 		e.opt.Kind = "play_land"
 		if c.Mode() == 1 {
+			// a modal DFC's land back face is named as gorge names it ("Play
+			// Boggart Bog"): under the front's name it read as the creature
+			// (arena, 21 Dec 2026)
 			e.opt.Mode = "modal_land"
+			if fs := g.tbl.Cards[po.Card].Faces; len(fs) > 1 {
+				e.opt.Label = "Play " + g.face(fs[1]).Name
+			}
 		}
 		e.opt.LandWontStay = g.landWontStay(p, g.face(po.Card))
 		e.key = zidx << 8
@@ -105,15 +112,18 @@ func (g *Game) priorityEntry(p uint8, x dirac.Action) entry {
 			e.opt.GainedSource, e.opt.GainedIdx = g.ids.obj(canon.Ref(x.Target())), int(c.Mode())
 			if sa := g.faceSA(g.kp.Objs[x.Target()].Card, c.Mode()); sa != nil {
 				e.opt.Cost = offerCost(sa)
+				e.opt.Label = abilityLabel(e.opt.Label, sa)
 			}
 		} else if x.Mode()&0x80 != 0 { // a granted ability has no index of its own (rules' Option.SVar)
 			e.opt.Ability = 0
 			if name, sa := g.grantedSA(g.kp.Objs[x.Target()].Card, x.Mode()&^0x80); sa != nil {
 				e.opt.SVar, e.opt.GrantSource = name, g.ids.obj(canon.Ref(x.Target()))
 				e.opt.Cost = offerCost(sa)
+				e.opt.Label = abilityLabel(e.opt.Label, sa)
 			}
 		} else if sa := g.faceSA(po.Card, c.Mode()); sa != nil {
 			e.opt.Cost = offerCost(sa)
+			e.opt.Label = abilityLabel(e.opt.Label, sa)
 			e.opt.Loyalty = loyaltyOf(sa, e.opt.Cost)
 		}
 		e.key = 3<<40 | abilityZoneKey(po)<<36 | abilitySeat(po)<<32 | zidx<<8 | uint64(mode)
@@ -127,6 +137,12 @@ func (g *Game) priorityEntry(p uint8, x dirac.Action) entry {
 			e.opt.Label += " (" + e.opt.Mode + ")" // a kicked / flashback / ... cast is told apart from the plain one by its label (gorge: "Cast X (kicked)")
 		}
 		e.opt.AltCostIndex = canon.CastAlt(c)
+		if e.opt.Mode == "" && e.opt.AltCostIndex > 0 {
+			// a cast through an alternative cost (Flare of Malice's sacrifice)
+			// is told apart from the plain cast as gorge's altCostLabel does;
+			// it carried the bare card name (arena, 21 Dec 2026)
+			e.opt.Label += altCostSuffix(e.opt.AltCostIndex)
+		}
 		e.key, e.plan = g.castKey(p, x, po, zidx)
 	}
 	return e
@@ -260,6 +276,18 @@ func abilitySeat(po *dirac.ProjObj) uint64 {
 	return uint64(po.Owner)
 }
 
+// abilityLabel words an activated ability's option as gorge does ("<name>: <its
+// SpellDescription>", engine/rules legal_walk_battlefield.go, observed_abilities.go).
+// The bare card name told nothing apart: Perilous Landscape's cycling from hand read
+// "Perilous Landscape" beside its land play, and a lone ability showed only an icon
+// (arena, 21 Dec 2026).
+func abilityLabel(name string, sa *cards.SA) string {
+	if desc := strings.TrimSpace(sa.ParamStr(cards.PKSpellDescription)); desc != "" {
+		return name + ": " + strings.ReplaceAll(desc, "CARDNAME", name)
+	}
+	return name
+}
+
 // specialMode spells a special action's sub-mode as gorge's Option.Mode.
 func specialMode(kind string, sub uint8) string {
 	switch kind {
@@ -321,7 +349,8 @@ func (g *Game) poseAsk() {
 		d.Kind, d.Prompt = decision.KModes, "Choose"
 		g.labelModes(d)
 		if unlessPay {
-			d.ResumeKind, d.ResumeSA, d.Prompt = "unless_pay", unlessSA, "Pay the cost, or decline"
+			prompt, _, _ := g.unlessWords()
+			d.ResumeKind, d.ResumeSA, d.Prompt = "unless_pay", unlessSA, prompt
 		}
 		if n > 0 && d.Options[0].Kind == "discard" {
 			d.Prompt = "Choose a card to discard"
@@ -330,6 +359,9 @@ func (g *Game) poseAsk() {
 		d.Kind, d.Min, d.Max, d.Prompt = decision.KTriggerOrder, n, n, "Order your triggers"
 	case canon.DTriggerOptional:
 		d.Kind, d.Prompt = decision.KTriggerOptional, "Use this trigger?"
+		if desc := g.resolvingTriggerText(); desc != "" {
+			d.Prompt = desc
+		}
 	case canon.DArrange:
 		d.Kind, d.Prompt = decision.KArrange, "Arrange"
 		d.Min, d.Max = 0, n
@@ -567,7 +599,7 @@ func (g *Game) askOption(x dirac.Action, c canon.Canon, i uint32) (o decision.Op
 		key = uint32(c.Mode())
 		if g.d.Sub == dirac.ChWardPay || g.d.Sub == dirac.ChGenPayMode {
 			unless = true
-			pay, decline := g.unlessWords()
+			_, pay, decline := g.unlessWords()
 			if x.Mode() == 1 {
 				o.Mode, o.Label = decision.ModeUnlessPay, pay
 			} else {
@@ -575,7 +607,7 @@ func (g *Game) askOption(x dirac.Action, c canon.Canon, i uint32) (o decision.Op
 			}
 		}
 	case k == canon.ActOrder:
-		o.Kind, o.Label = "trigger", g.cardName(c.Src())
+		o.Kind, o.Label = "trigger", g.pendingTriggerLabel(int(x.Target()), c.Src())
 		key = uint32(x.Target())
 	case k == canon.ActYes:
 		o.Kind, o.Label, key = "yes", "Yes", 0
@@ -719,9 +751,10 @@ func (g *Game) altAddLabel(i int) string {
 	return strconv.Itoa(i)
 }
 
-// unlessWords words the two options of a cost asked inside a resolution: ward's, read
-// off the permanent it protects, or the resolving ability's UnlessCost$.
-func (g *Game) unlessWords() (pay, decline string) {
+// unlessWords words the prompt and two options of a cost asked inside a resolution:
+// ward's, the resolving ability's UnlessCost$, or an ImmediateTrigger / reflexive
+// ability's Cost$ (e.g. Riddle Gate Gargoyle's PayEnergy<2>).
+func (g *Game) unlessWords() (prompt, pay, decline string) {
 	src := g.s.FeatSource()
 	var f *cards.Face
 	if src != dirac.NoObj {
@@ -729,22 +762,98 @@ func (g *Game) unlessWords() (pay, decline string) {
 	}
 	if g.d.Sub == dirac.ChWardPay && f != nil {
 		if cost, ok := f.KeywordParam("Ward"); ok {
-			return effects.UnlessPayPhrase(cost), "Don't pay"
+			p := effects.UnlessPayPhrase(cost)
+			return p + " for ward?", p, "Don't pay"
 		}
 	}
 	if top := int(g.kp.NStack) - 1; top >= 0 {
-		for sa := g.stackSA(&g.kp.Stack[top]); sa != nil; sa = sa.Sub {
+		e := &g.kp.Stack[top]
+		if f == nil {
+			f = g.face(e.Card)
+		}
+		name := "The permanent"
+		if f != nil && f.Name != "" {
+			name = f.Name
+		}
+		for sa := g.stackSA(e); sa != nil; sa = sa.Sub {
 			if cost := effects.ActivationOf(sa).UnlessCost; cost != "" {
-				name := "The permanent"
-				if f != nil {
-					name = f.Name
+				return effects.UnlessWording(sa, cost, name)
+			}
+		}
+		for sa := g.stackSA(e); sa != nil; sa = sa.Sub {
+			if cost := strings.TrimSpace(sa.Params["Cost"]); cost != "" {
+				p := effects.UnlessPayPhrase(cost)
+				desc := g.resolvingTriggerText()
+				if desc == "" {
+					desc = strings.TrimSpace(sa.Params["TriggerDescription"])
+					if desc == "" {
+						desc = strings.TrimSpace(sa.Params["SpellDescription"])
+					}
+					if f != nil && f.Name != "" {
+						desc = strings.ReplaceAll(desc, "CARDNAME", f.Name)
+					}
 				}
-				_, pay, decline = effects.UnlessWording(sa, cost, name)
-				return pay, decline
+				if desc != "" {
+					return desc, p, "Don't pay"
+				}
+				return p + ", or decline", p, "Don't pay"
 			}
 		}
 	}
-	return "Pay the cost", "Don't pay"
+	return "Pay the cost, or decline", "Pay the cost", "Don't pay"
+}
+
+// resolvingTriggerText returns the printed TriggerDescription$ of the triggered
+// ability currently on top of the stack, with CARDNAME substituted.
+func (g *Game) resolvingTriggerText() string {
+	top := int(g.kp.NStack) - 1
+	if top < 0 {
+		return ""
+	}
+	e := &g.kp.Stack[top]
+	srcCard := e.Card
+	if int(e.Source) < int(g.kp.NObj) {
+		srcCard = g.kp.Objs[e.Source].Card
+	}
+	gi := g.tr.StackAbility(srcCard, e.Card, e.Ability)
+	desc := strings.TrimSpace(g.triggerText(e.Card, gi))
+	if desc == "" {
+		if sa := g.stackSA(e); sa != nil {
+			desc = strings.TrimSpace(sa.Params["TriggerDescription"])
+			if desc == "" {
+				desc = strings.TrimSpace(sa.Params["SpellDescription"])
+			}
+		}
+	}
+	if desc == "" {
+		return ""
+	}
+	if f := g.face(e.Card); f != nil && f.Name != "" {
+		desc = strings.ReplaceAll(desc, "CARDNAME", f.Name)
+	}
+	return desc
+}
+
+// pendingTriggerLabel names a pending trigger for KTriggerOrder as "<card>: <description>"
+// so players ordering multiple triggers can always tell them apart.
+func (g *Game) pendingTriggerLabel(i int, src canon.Ref) string {
+	name := g.cardName(src)
+	if i < 0 || i >= g.s.NumPending() {
+		return name
+	}
+	_, card, ab, _, _ := g.s.PendingTrigger(i)
+	if gi, ok := g.tr.Origin(card, ab); ok {
+		if gi == 255 {
+			gi = 0x80
+		}
+		if d := strings.TrimSpace(g.triggerText(card, gi)); d != "" {
+			if f := g.face(card); f != nil && f.Name != "" {
+				d = strings.ReplaceAll(d, "CARDNAME", f.Name)
+			}
+			return name + ": " + d
+		}
+	}
+	return name
 }
 
 // colorNames words a colour choice, in canon.ManaSyms' order.
@@ -927,8 +1036,9 @@ func (g *Game) buildingSA(card dirac.CardID, ab uint8) *cards.SA {
 	return nil
 }
 
-// labelModes words a modal ability's options from its Choices$, as gorge does.
-func (g *Game) labelModes(d *decision.Decision) {
+// modeSA is the ability a mode ask is about: the one being put on the stack, else
+// the top of the stack.
+func (g *Game) modeSA() (dirac.CardID, *cards.SA) {
 	var sa *cards.SA
 	card, ab, _, building := g.s.Building()
 	if building {
@@ -936,15 +1046,19 @@ func (g *Game) labelModes(d *decision.Decision) {
 	} else if top := int(g.kp.NStack) - 1; top >= 0 {
 		card, sa = g.kp.Stack[top].Card, g.stackSA(&g.kp.Stack[top])
 	}
+	return card, sa
+}
+
+// labelModes words a modal ability's options from its Choices$, as gorge does.
+func (g *Game) labelModes(d *decision.Decision) {
+	card, sa := g.modeSA()
 	f := g.face(card)
 	if sa == nil || f == nil {
 		return
 	}
-	// A charm's options carry the printed mode index. A GenericChoice ("sacrifice
-	// a permanent, discard a card, or lose 3 life") poses only its payable choices,
-	// densely, so its label comes from the kernel's own option, whose mode is the
-	// choice's place in Choices$; the ability may be a sub of the one on the stack.
-	generic := false
+	// A charm's or a GenericChoice's ("sacrifice a permanent, discard a card, or
+	// lose 3 life") wire options are only the offerable ones; the GenericChoice's
+	// ability may be a sub of the one on the stack.
 	if sa.API != "Charm" {
 		if g.d.Sub != dirac.ChGenBranch {
 			return
@@ -954,18 +1068,20 @@ func (g *Game) labelModes(d *decision.Decision) {
 		if sa == nil {
 			return
 		}
-		generic = true
 	}
+	// Both read the kernel's own option, whose mode is the choice's place in
+	// Choices$. The canonical option's mode is the place among the OFFERED modes
+	// (gorge's dense list, canon.Translator's AkMode), which differs as soon as an
+	// earlier mode has no legal target: Thraben Charm with no enchantment offered
+	// damage and exile-graveyards, and the second was worded "Destroy target
+	// enchantment" (arena, 21 Dec 2026).
 	choices := strings.Split(sa.Params["Choices"], ",")
 	for i := range d.Options {
 		o := &d.Options[i]
-		m := int(g.canons[i].Mode())
-		if generic {
-			m = int(g.acts[i].Mode())
-		}
+		m := int(g.acts[i].Mode())
 		if o.Kind == "mode" && m < len(choices) {
 			name := strings.TrimSpace(choices[m])
-			o.Label = effects.CharmModeLabel(cards.ResolveSVar(f.SVars, name), name)
+			o.Label = strings.ReplaceAll(effects.CharmModeLabel(cards.ResolveSVar(f.SVars, name), name), "CARDNAME", f.Name)
 		}
 	}
 }
@@ -1179,4 +1295,13 @@ func romanChapter(n int) string {
 		return [...]string{"I", "II", "III", "IV", "V", "VI", "VII", "VIII"}[n-1]
 	}
 	return strconv.Itoa(n)
+}
+
+// altCostSuffix is the label suffix of a cast paying alternative cost i
+// (1-based), gorge's altCostLabel wording (engine/rules/statics_altcost.go).
+func altCostSuffix(i int) string {
+	if i == 1 {
+		return " (alternative cost)"
+	}
+	return fmt.Sprintf(" (alternative cost %d)", i)
 }

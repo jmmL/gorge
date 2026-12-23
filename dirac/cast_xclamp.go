@@ -49,3 +49,31 @@ func (s *State) xPartClampsHi(k *prep, cost *kop.ManaCost, hi int) int {
 	}
 	return hi
 }
+
+// DebugXPickLifeUncapped is the mutation switch: the raised X ceiling is not
+// re-capped by an announced PayLife<X> or PayEnergy<X> part.
+var DebugXPickLifeUncapped bool
+
+// xResourceCapHi re-caps the raised X ceiling hi by the announced PayLife<X>
+// and PayEnergy<X> parts. A convoke, improvise, waterbend or delve credit
+// raises hi past mx because each pick pays one generic of the X total, but it
+// pays mana only: the same X is still paid in life or energy, so neither can
+// exceed the payer's life or energy (CR 119.4, 107.14, 601.2b). gorge xAsk
+// applies its life and energy caps after the convoke credit
+// (cast_subcounter.go applyCap). Toxic Deluge cast with an improvise pick
+// from Archway of Innovation at 17 life offered X = 18 (std-mh3 pair 890).
+//
+//go:noinline
+func (s *State) xResourceCapHi(k *prep, hi int) int {
+	if k.gen == nil || DebugXPickLifeUncapped {
+		return hi
+	}
+	p := SeatIx(s.bld().e.ctrl)
+	if k.gen.anyLifeX && s.lifeXBuilding(k) {
+		hi = min(hi, max(0, min(s.payLife(k, p), 255)))
+	}
+	if k.gen.uses.has(useEnergyX) && s.energyXBuilding(k) {
+		hi = min(hi, min(int(s.g.energy[p]), 255))
+	}
+	return hi
+}

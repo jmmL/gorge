@@ -28,6 +28,8 @@ type Engine struct {
 	surface dirac.Surface
 	// extra is ExtraDecks at New: decks whose cards a two-seat game's table also holds (kernel.go)
 	extra [][]cardset.Entry
+	// extraBy is ExtraDecksBySet at New: per set, in place of extra
+	extraBy map[string][][]cardset.Entry
 }
 
 // New is an engine over the named sets, tried in order for each game. A set whose
@@ -36,7 +38,7 @@ func New(sets []string, reg *cards.Registry, surface dirac.Surface) (*Engine, er
 	if len(sets) == 0 {
 		return nil, errors.New("dirac: no card sets")
 	}
-	e := &Engine{reg: reg, surface: surface, extra: ExtraDecks}
+	e := &Engine{reg: reg, surface: surface, extra: ExtraDecks, extraBy: ExtraDecksBySet}
 	for _, n := range sets {
 		s, err := cardset.ByName(n)
 		if err != nil {
@@ -172,10 +174,24 @@ func (e *Engine) table(c game.Config) (cardset.Set, *kop.Table, error) {
 	var best error
 	fewest := -1
 	for _, s := range e.sets {
-		if len(c.Decks) == 2 && len(e.extra) > 0 {
+		extra := e.extra
+		if x, ok := e.extraBy[s.Name()]; ok {
+			extra = x
+		}
+		if len(c.Decks) == 2 && len(extra) > 0 {
 			// a table the extra cards' guards refuse plays without them; a seat reading them finds them missing
-			if tbl, err := matchupExtra(s, c.Decks, e.extra); err == nil {
+			if tbl, err := matchupExtra(s, c.Decks, extra); err == nil {
 				return s, tbl, nil
+			}
+			if _, per := e.extraBy[s.Name()]; per && e.fitsAlone(s, c.Decks) {
+				// a per-set closed list (one CompatibleDecks already made self-consistent) that the game's own decks
+				// clash with: keep the closed-list decks that fit beside them
+				es := [][]cardset.Entry{entries(s, c.Decks[0]), entries(s, c.Decks[1])}
+				if fit := FitExtra(s, es, extra); len(fit) > 0 {
+					if tbl, err := matchupExtra(s, c.Decks, fit); err == nil {
+						return s, tbl, nil
+					}
+				}
 			}
 		}
 		tbl, err := matchup(s, c.Decks)
@@ -191,6 +207,12 @@ func (e *Engine) table(c game.Config) (cardset.Set, *kop.Table, error) {
 		}
 	}
 	return nil, nil, best
+}
+
+// fitsAlone reports whether s plays the two decks at all (else the set is skipped without searching for extras).
+func (e *Engine) fitsAlone(s cardset.Set, decks [][]*cards.Card) bool {
+	_, err := matchup(s, decks)
+	return err == nil
 }
 
 // matchup builds s's table for the decks: Matchup at two seats, MatchupN past it.

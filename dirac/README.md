@@ -173,6 +173,8 @@ One line per package; the package's `doc.go` (or package comment) is the authori
   supported, and how to check a card.
 - [Verification](docs/verification.md): lockstep, `kfuzz`, the parity
   commands, CR coverage and following a gorge change.
+- [Scenario bridge](docs/scenario-bridge.md): gorge's rules scenarios replayed on
+  dirac, the standing suite and its baselines, and the gorge gate.
 - [Running](docs/running.md): `kfuzz`, the Go API, bots, the SpellBench v2
   engine and the benchmarks.
 - [Serving](docs/serving.md): `gorged -engine dirac`, what it plays and refuses.

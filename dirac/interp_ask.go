@@ -320,7 +320,16 @@ func (s *State) payAnswerGate(k *prep, in *kop.Instr, p uint8, kind int, skip ui
 	unpricedChosen := in.Op == kop.OpUnlessPaid && kind == kop.PayMana && s.g.nchosen == 0 &&
 		in.A.K == kop.VExpr && int(in.A.N) < len(k.t.Exprs) &&
 		k.t.Exprs[in.A.N].Kind == kop.ExMVOf && k.t.Exprs[in.A.N].Ref == kop.RefChosen
-	noPay := stackSelfGone || unpricedChosen
+	// gorge prices a trigger's dynamic Draw<X> from the source's SVar table
+	// as it stands (cumulative.go triggeredCostDrawCounts): a copy's ability
+	// whose source has left the battlefield reads the card's own face, where
+	// the copied X is not defined, so the count is unresolvable and the ask
+	// is decline only (Copycrook as Horrid Shadowspinner, killed in response
+	// to its attack trigger: exp 179 ev12 std-mh3 pair 1186).
+	e := &s.res.e
+	copyGoneDraw := kind == kop.PayDraw && skip&pfModes == 0 && e.kind == seTrigger && in.A.K != kop.VConst &&
+		s.objs[e.obj].zone != kop.ZoneBattlefield && s.objs[e.obj].card != e.card
+	noPay := stackSelfGone || unpricedChosen || copyGoneDraw
 	var stall uint8
 	if !noPay {
 		ok := s.canPayGenFor(k, p, kind, skip, amt, pips, in.F)

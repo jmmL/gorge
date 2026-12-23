@@ -184,6 +184,7 @@ type lowerCtx struct {
 	stormTrig       int       // the K:Storm expansion trigger's index + 1: it lowers to nothing (lower_storm.go)
 	imprintMox      bool      // the face is the imprint-mox shape: its two static bookkeeping triggers lower to nothing (lower_imprintmox.go)
 	impPersist      bool      // the face keeps its Imprinted on the source (lower_imppersist.go)
+	rollingPlay     bool      // the "play it until you exile another card" chain (lower_rollingplay.go); implies impPersist
 	impFoldExiled   bool      // every ImpPersist writer is a ChangeZone exile: IsImprinted+ExiledWithSource may fold (lower_imppersist.go)
 	cipher          bool      // the face prints K:Cipher: lowerTail appends the encode (lower_cipher.go)
 	bluffPlay       bool      // lowering the Play behind a nothing-remembered gate: ValidSA$ Spell.nonCreature+YouOwn may lower (lower_zone.go, Brazen Bluff; Yue's hand population, playOwnHand)
@@ -192,6 +193,7 @@ type lowerCtx struct {
 	breachStage     int       // Breach the Multiverse's imprint chain: 1 the ChangeZone of Imprinted is next, 2 the Cleanup (lower_repeatgravechoice.go)
 	exileLandStage  int       // Ensign Pavel Chekov's imprint chain: 1 the Imprinted Effect is next, 2 the Cleanup (lower_repeatexilechoice.go)
 	blind           *blindDig // a blind face-down Dig whose Effect lowers next (lower_blinddig.go)
+	fdImplicitRem   bool      // a face-down library search remembers implicitly, cleared after (lower_avacyn.go)
 	fdSeen          bool      // a library search exiled face down: its Effect's MayLookAt$ is the searcher's look (lower_exilefacedownmove.go)
 	grantInner      []lStatic // a station self grant's inner statics, emitted after the outer static (lower_stationgrant.go)
 	station         bool      // the face prints K:Station (lower_station.go)
@@ -566,6 +568,9 @@ func (lc *lowerCtx) lowerFace() {
 	lc.imprintMox = lc.imprintMoxShape()
 	// lower_imppersist.go: the Imprinted list kept on the source
 	lc.impPersist, lc.impFoldExiled = lc.impPersistShape()
+	if !lc.impPersist && lc.rollingPlayShape() {
+		lc.impPersist, lc.rollingPlay = true, true // lower_rollingplay.go
+	}
 	lc.out.ImpPersist = lc.impPersist
 	lc.lowerKeywords()
 	lc.lowerLines(true, false)

@@ -192,8 +192,13 @@ func (s *State) prolifApply(k *prep, o TCode) bool {
 			s.addPoison(p, 1)
 		}
 		if s.g.energy[p] > 0 {
-			s.g.energy[p] = uint8(min(int(s.g.energy[p])+1, 255))
-			s.firePlayerCtr(k, p, kop.PlCtrEnergy, 1) // trig_playerctr.go
+			// the added energy passes the player-counter replacements like
+			// any other gain (CR 614.1: Izzet Generatorium's "that much
+			// plus one"; gorge routes proliferate's PlayerCounterChange
+			// through them, exp 179 ev9 std-mh3 pair 899)
+			got := s.plusPlayerCtr(k, p, 1, true) // repl_plrcounter.go
+			s.g.energy[p] = uint8(min(int(s.g.energy[p])+got, 255))
+			s.firePlayerCtr(k, p, kop.PlCtrEnergy, got) // trig_playerctr.go
 		}
 		if s.contracts(p) > 0 {
 			s.addContract(k, p, 1) // ctr_contract.go

@@ -53,6 +53,24 @@
   // deliberately not drawn on the same cells.
   const shown = $derived<ReadonlySet<string>>(stops === null ? new Set<string>() : stops[side]);
 
+  const SHORT_LABEL: Record<string, string> = {
+    untap: 'Unt',
+    upkeep: 'Upk',
+    draw: 'Drw',
+    main1: 'M1',
+    'begin-combat': 'Cmbt',
+    'declare-attackers': 'Atk',
+    'declare-blockers': 'Blk',
+    'combat-damage': 'Dmg',
+    'end-combat': 'EC',
+    main2: 'M2',
+    end: 'End',
+    cleanup: 'Cln',
+  };
+  function shortLabel(step: string, fallback: string): string {
+    return SHORT_LABEL[step] ?? fallback;
+  }
+
   /** position tells a cell whether it is behind, on, or ahead of the game. -1 for a step the wire named but STEPS does not know. */
   function position(step: string): 'past' | 'now' | 'future' {
     const i = ORDER.indexOf(step);
@@ -93,7 +111,8 @@
                 use:pointerRelease
                 onclick={(e) => onToggle?.(c.step, e.shiftKey ? other : side)}
               >
-                <span class="label">{c.label}</span>
+                <span class="label label-full">{c.label}</span>
+                <span class="label label-short" aria-hidden="true">{shortLabel(c.step, c.label)}</span>
                 <span class="mark" aria-hidden="true"></span>
               </button>
             {:else}
@@ -106,7 +125,8 @@
                 data-inert={!c.stoppable ? '' : undefined}
                 aria-current={pos === 'now' ? 'step' : undefined}
               >
-                <span class="label">{c.label}</span>
+                <span class="label label-full">{c.label}</span>
+                <span class="label label-short" aria-hidden="true">{shortLabel(c.step, c.label)}</span>
               </span>
             {/if}
           {/each}
@@ -124,6 +144,7 @@
    * at a glance and the twelve cells never read as twelve equal boxes.
    */
   .phase-track {
+    container-type: inline-size;
     display: flex;
     width: 100%;
     height: var(--phase-track-row-h);
@@ -171,7 +192,7 @@
     justify-content: center;
     flex: 1 1 auto;
     min-width: 0;
-    padding: 1px var(--sp-1) var(--sp-1);
+    padding: 0 var(--sp-1) 5px;
     background: transparent;
     border: 0;
     border-radius: 4px;
@@ -220,14 +241,14 @@
   .mark {
     position: absolute;
     left: 50%;
-    bottom: 4px;
+    bottom: 1px;
     width: 0;
     height: 0;
     transform: translateX(-50%);
   }
   .cell[aria-pressed='true'] .mark {
-    width: 4px;
-    height: 4px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: var(--gilt);
   }
@@ -238,6 +259,20 @@
   .label {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .label-short {
+    display: none;
+  }
+
+  @media (max-width: 78rem) {
+    .label-full { display: none; }
+    .label-short { display: inline; }
+    .cell { font-size: var(--t-11); padding-left: 2px; padding-right: 2px; }
+  }
+  @container (max-width: 44rem) {
+    .label-full { display: none; }
+    .label-short { display: inline; }
+    .cell { font-size: var(--t-11); padding-left: 2px; padding-right: 2px; }
   }
 
   /* Four seats on a laptop: the track never wraps or pushes the page sideways. */

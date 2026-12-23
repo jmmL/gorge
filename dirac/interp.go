@@ -398,6 +398,10 @@ func (s *State) exec(k *prep, in *kop.Instr) bool {
 			s.damageSeqNext(k, n)
 			break
 		}
+		if in.B.N&kop.DamageAllMapped != 0 {
+			s.damageAllMapped(k, in, e.ctrl, n) // act_damageallopp.go
+			break
+		}
 		if in.B.N&62 != 0 {
 			s.damageAllOpp(k, in, e.ctrl, n) // act_damageallopp.go
 			break

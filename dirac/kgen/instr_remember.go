@@ -16,6 +16,14 @@ func init() {
 	instrOp("ForgetImprinted", (*instrCtx).opForgetImprinted)
 	instrOp("ImprintTriggered", (*instrCtx).opImprintTriggered)
 	instrOp("ImprintRef", (*instrCtx).opImprintRef)
+	instrOp("EndMayImprinted", (*instrCtx).opEndMayImprinted)
+}
+
+// opEndMayImprinted ends the permission over the source's kept imprints
+// (lower_rollingplay.go; dirac/cast_mayrolling.go).
+func (ic *instrCtx) opEndMayImprinted() error {
+	ic.ki.Op, ic.ki.A = kop.OpExt, kop.Const(int(kop.ExtEndMayImprinted))
+	return nil
 }
 
 // opImprintRef is ExtRememberAll's imprint arm over the one object Obj names,

@@ -1,6 +1,10 @@
 package kgen
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/adams-shaun/gorge/dirac/kop"
+)
 
 // Defined$ ExiledWith (gorge definedSpec / exiledWithSet), the
 // cards exiled with the resolving source, as a ChangeZoneAll sweep over the
@@ -17,8 +21,13 @@ func (lc *lowerCtx) exiledWithMove(ps *params, origin, dest int, flags []string,
 	if counterKind != "" || override != nil {
 		return refuse("Defined$ ExiledWith with counters/override")
 	}
+	optional := false
+	if v, ok := ps.m["Optional"]; ok && strings.TrimSpace(v) == "True" && lc.exwSingleCard() { // lower_avacyn.go
+		ps.consume("Optional")
+		optional = true
+	}
 	for _, k := range []string{"ChangeType", "ValidTgts", "Hidden", "Mandatory", "Optional", "Duration", "Reveal", "Shuffle", "AtRandom"} {
-		if _, ok := ps.m[k]; ok {
+		if _, ok := ps.m[k]; ok && !(optional && k == "Optional") {
 			return refuse("Defined$ ExiledWith with %s$", k)
 		}
 	}
@@ -30,6 +39,9 @@ func (lc *lowerCtx) exiledWithMove(ps *params, origin, dest int, flags []string,
 	cs := "from=Exile"
 	if len(flags) != 0 {
 		cs += "|" + strings.Join(flags, "|")
+	}
+	if optional {
+		lc.emit(lInstr{Op: "MayAsk", C: kop.MayGuardMoveExw, Skip: 1, Note: "you may move it"})
 	}
 	lc.emit(lInstr{Op: "ChangeZoneAll", F: f, C: dest, CS: cs, Note: "Defined$ ExiledWith: the cards exiled with this source"})
 	return nil

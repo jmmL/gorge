@@ -130,7 +130,8 @@
     {#if flowLabel !== null && onOpenFlow}
       <button type="button" class="pill flow" data-flow-pill use:pointerRelease title="Flow profile: open game options" onclick={() => onOpenFlow?.()}>{flowLabel}</button>
     {/if}
-    <button type="button" class="pill" data-layout-pill use:pointerRelease aria-expanded={layoutStore.drawerOpen} title="Layout profile: open the Layout drawer" onclick={() => (layoutStore.drawerOpen = !layoutStore.drawerOpen)}>Layout: {layoutStore.label}</button>
+    <button type="button" class="pill" data-layout-pill use:pointerRelease aria-expanded={layoutStore.drawerOpen} title="Layout profile: open the Layout drawer" onclick={() => (layoutStore.drawerOpen = !layoutStore.drawerOpen)}><span class="layout-prefix">Layout: </span>{layoutStore.label}</button>
+    <button type="button" class="pill keys-pill" data-keys-pill use:pointerRelease aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onclick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true }))}>?</button>
   </span>
 </div>
 
@@ -234,7 +235,19 @@
   .controls :global(.hot-strip) {
     gap: 4px;
   }
-  @media (max-width: 70rem) {
-    .turn small { display: none; }
+  .keys-pill {
+    padding: 0.15rem 0.5rem;
+    font-weight: 700;
+  }
+  @media (max-width: 78rem) {
+    .centre-strip {
+      gap: var(--sp-2);
+      padding: 0 var(--sp-2);
+    }
+    .layout-prefix { display: none; }
+    .pill { padding: 0.15rem 0.5rem; }
+    .turn { font-size: var(--t-14); }
+    .turn b { font-size: var(--t-16); }
+    .turn small { font-size: var(--t-11); white-space: nowrap; }
   }
 </style>

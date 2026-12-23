@@ -686,8 +686,17 @@ func (s *State) varManaEmpty(k *prep, sl Slot, c CardID) bool {
 //go:noinline
 func (s *State) windowGrantMask(k *prep, sl Slot) (mask uint8) {
 	var gi [maxGrants]int16
+	tapped := s.perms[sl].flags&pfTapped != 0
 	for i, n := 0, s.grantIdxs(k, sl, &gi); i < n; i++ {
 		if g := s.grantView(k.gen, gi[i], sl); s.grantCostPayable(k, s.perms[sl].ctrl, g) {
+			if tapped && !g.manaSacOnly {
+				// a tapped source's granted {T} ability is no window option
+				// (CR 602.5a): an attacking Eldrazi Spawn under Path of
+				// Annihilation lists only its own sacrifice {C}, so the clamp
+				// leaves it for a {U} the cost owes (exp 179 ev12 std-mh3
+				// pair 1393)
+				continue
+			}
 			mask |= s.srcMaskAt(g, sl) // a life its controller cannot pay activates nothing (CR 119.4)
 		}
 	}
@@ -3696,6 +3705,9 @@ func (s *State) grantPlayCostRaise(k *prep, p uint8, a Action, kicked bool) (cos
 			return cost, ex, need, true
 		}
 		cost, ok = s.plannedCastCostOf(k, p, Obj(a.Source()), a.Mode()&(3|castMayPlay), true, true)
+		if !ok && a.Kind() == AkCast && a.Target() == 0 {
+			cost, ok = s.composedShapeCost(k, p, Obj(a.Source()), a.Mode())
+		}
 		return cost, ex, need, ok
 	}
 	return cost, ex, need, false

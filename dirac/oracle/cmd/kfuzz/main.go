@@ -304,7 +304,7 @@ func run() int {
 	// synthGorge plays a synthetic pool's decks gorge against gorge, a >2-seat harness check.
 	synthGorge := *synth != "" && *seats > 2 && explicit["kernel"] && *kernel == "gorge"
 	if *seats > 2 {
-		for _, name := range []string{"repro", "replay", "v2", "pairs-file", "coverage", "branches"} {
+		for _, name := range []string{"repro", "replay", "v2", "pairs-file", "coverage", "branches", "offers"} {
 			if explicit[name] {
 				fmt.Fprintf(os.Stderr, "kfuzz: -seats %d cannot be used with -%s\n", *seats, name)
 				return 2
@@ -876,14 +876,15 @@ func printEventTail(n int) func(*oracle.GorgeSide) {
 	}
 }
 
-// coveragePath is -coverage, evidencePath -evidence and branchesPath -branches:
-// with all "" no coverage is collected.
-var coveragePath, evidencePath, branchesPath string
+// coveragePath is -coverage, evidencePath -evidence, branchesPath -branches and
+// offersPath -offers: with all "" no coverage is collected.
+var coveragePath, evidencePath, branchesPath, offersPath string
 
-// collectsCoverage reports whether -coverage or -branches asks for coverage.
-func collectsCoverage() bool { return coveragePath != "" || branchesPath != "" }
+// collectsCoverage reports whether -coverage, -branches or -offers asks for coverage.
+func collectsCoverage() bool { return coveragePath != "" || branchesPath != "" || offersPath != "" }
 
 func init() {
+	flag.StringVar(&offersPath, "offers", "", "write the run's per-card offer TSV (oracle.Coverage.WriteOfferTSV: card, key, offered, chosen, owed; exp 281) here and print the never-offered count; reporting only")
 	flag.StringVar(&branchesPath, "branches", "", "write the run's per-card choice-branch TSV (oracle.Coverage.WriteBranchTSV: card, key, uses, owed) here; reporting only, the -coverage file is unchanged")
 }
 
@@ -979,7 +980,31 @@ func writeCoverageFiles(cov *oracle.Coverage) error {
 			return err
 		}
 	}
-	return writeBranches(branchesPath, cov)
+	if err := writeBranches(branchesPath, cov); err != nil {
+		return err
+	}
+	return writeOffers(offersPath, cov)
+}
+
+// writeOffers writes cov's offer TSV to path ("" writes nothing) and prints
+// how many owed keys of played cards no clean game offered.
+func writeOffers(path string, cov *oracle.Coverage) error {
+	if path == "" || cov == nil {
+		return nil
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := cov.WriteOfferTSV(f); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	fmt.Printf("offers: %d owed keys of played cards never offered: %s\n", len(cov.NeverOffered()), path)
+	return nil
 }
 
 // writeBranches writes cov's branch TSV to path; "" (no -branches) writes nothing.
@@ -1358,7 +1383,7 @@ func runFDN(c *oracle.Corpus, set cardset.Set, rc oracle.RunConfig, ps []oracle.
 		ks.install()
 		defer ks.print(set.Name())
 	}
-	collect := coveragePath != "" || evidencePath != "" || branchesPath != "" || o.reach != nil
+	collect := coveragePath != "" || evidencePath != "" || branchesPath != "" || offersPath != "" || o.reach != nil
 	if evidencePath != "" {
 		o.refused = map[string]bool{}
 		for i, n := range set.Names()[:set.NumCards()] {
@@ -1632,7 +1657,7 @@ func report(name string, ps []oracle.Pairing, out []played, rc oracle.RunConfig,
 	var st oracle.Stats
 	var searched [oracle.MaxSeats]int
 	var cov *oracle.Coverage
-	if coveragePath != "" || evidencePath != "" || branchesPath != "" || o.reach != nil {
+	if coveragePath != "" || evidencePath != "" || branchesPath != "" || offersPath != "" || o.reach != nil {
 		cov = oracle.NewCoverage()
 	}
 	first := -1 // index in ps of the first divergence, pair order

@@ -119,57 +119,57 @@ describe('BoardStage — the table is arranged, and the centre strip is a real l
     await page.close();
   });
 
-  it('keeps a seven-card opening hand on one non-scrolling row at every acceptance viewport', { timeout: 30_000 }, async () => {
+  it('lays out a seven-card opening hand without sideways scroll at every acceptance viewport', { timeout: 30_000 }, async () => {
     for (const [width, height] of [[1440, 900], [1000, 900], [650, 700]]) {
       const page = await browser.newPage({ viewport: { width, height } });
       await page.goto(`${url}src/components/OpeningHand.geometry.html`);
       const measured = await page.evaluate(() => {
         const compact = (r: DOMRect) => ({ top: r.top, bottom: r.bottom, width: r.width, height: r.height });
         const row = document.querySelector<HTMLElement>('[data-opening-hand]')!;
-        const cards = [...row.querySelectorAll<HTMLElement>('[data-obj]')].map((el) => compact(el.getBoundingClientRect()));
+        const cols = Number(getComputedStyle(row).getPropertyValue('--cols'));
+        const cards = [...row.querySelectorAll<HTMLElement>('.keep-card')].map((el) => compact(el.getBoundingClientRect()));
         return {
+          cols,
           row: compact(row.getBoundingClientRect()), cards,
           clientWidth: row.clientWidth, scrollWidth: row.scrollWidth,
         };
       });
       expect.soft(measured.cards, `${width}x${height}: seven cards`).toHaveLength(7);
-      expect.soft(new Set(measured.cards.map((r) => r.top)).size, `${width}x${height}: one row`).toBe(1);
+      expect.soft(new Set(measured.cards.map((r) => Math.round(r.top))).size, `${width}x${height}: rows match --cols`).toBe(Math.ceil(7 / measured.cols));
       expect.soft(measured.scrollWidth, `${width}x${height}: no sideways scroll`).toBeLessThanOrEqual(measured.clientWidth);
       expect.soft(Math.min(...measured.cards.map((r) => r.width)), `${width}x${height}: positive thumbnails`).toBeGreaterThan(0);
       await page.close();
     }
 
     // Seven is the tight case measured above; every smaller London hand uses
-    // the same non-wrapping contract rather than falling back to the old CSS.
+    // the same non-scrolling grid contract.
     for (let count = 0; count < 7; count++) {
       const page = await browser.newPage({ viewport: { width: 650, height: 700 } });
       await page.goto(`${url}src/components/OpeningHand.geometry.html?cards=${count}`);
       const measured = await page.evaluate(() => {
         const row = document.querySelector<HTMLElement>('[data-opening-hand]')!;
-        const tops = [...row.querySelectorAll<HTMLElement>('[data-obj]')]
-          .map((el) => el.getBoundingClientRect().top);
-        return { count: tops.length, rows: new Set(tops).size, clientWidth: row.clientWidth, scrollWidth: row.scrollWidth };
+        const cols = Math.max(1, Number(getComputedStyle(row).getPropertyValue('--cols')));
+        const tops = [...row.querySelectorAll<HTMLElement>('.keep-card')]
+          .map((el) => Math.round(el.getBoundingClientRect().top));
+        return { cols, count: tops.length, rows: new Set(tops).size, clientWidth: row.clientWidth, scrollWidth: row.scrollWidth };
       });
       expect.soft(measured.count, `${count} cards: all rendered`).toBe(count);
-      expect.soft(measured.rows, `${count} cards: at most one row`).toBeLessThanOrEqual(1);
+      expect.soft(measured.rows, `${count} cards: rows match --cols`).toBeLessThanOrEqual(count === 0 ? 0 : Math.ceil(count / measured.cols));
       expect.soft(measured.scrollWidth, `${count} cards: no sideways scroll`).toBeLessThanOrEqual(measured.clientWidth);
       await page.close();
     }
   });
 
-  // The one-row rule alone did not catch the defect that shipped with it: the
-  // cards fitted in one row and still looked wrong, because the SLOT resized
-  // and the CARD did not. At 1440 a 89px card floated in a 143px slot; at 650
-  // the same 89px card overflowed a 39px one, and CardTile's keyword chips and
-  // P/T badge -- which are positioned from --card-w -- detached from the card
-  // they belong to. This leaf measures the card against its own slot.
+  // The grid rule alone did not catch a slot/card mismatch where the SLOT
+  // resized and the CARD did not. This leaf measures the card against its own
+  // slot (.keep-card).
   it('each opening-hand card fills its own slot, at every viewport', async () => {
     for (const [width, height] of [[1440, 900], [1000, 900], [650, 700]] as const) {
       const page = await browser.newPage({ viewport: { width, height } });
       await page.goto(`${url}src/components/OpeningHand.geometry.html?cards=7`);
       const measured = await page.evaluate(() => {
         const row = document.querySelector<HTMLElement>('[data-opening-hand]')!;
-        const slot = row.children[0] as HTMLElement;
+        const slot = row.querySelector<HTMLElement>('.keep-card')!;
         const card = slot.querySelector<HTMLElement>('.card-image') ?? slot;
         const s = slot.getBoundingClientRect();
         const c = card.getBoundingClientRect();
@@ -186,16 +186,15 @@ describe('BoardStage — the table is arranged, and the centre strip is a real l
     }
   });
 
-  it('caps opening-hand cards at the shared gameplay scale', async () => {
+  it('caps opening-hand cards at the readable mulligan max width', async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`${url}src/components/OpeningHand.geometry.html?cards=3`);
     const widths = await page.locator('[data-opening-hand] .card-image').evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().width)),
     );
-    // --play-card-w is 104px. A spacious opening hand must use that same
-    // gameplay scale instead of the old fixed 220px modal-card scale.
+    // MulliganPrompt caps readable opening-hand faces at MAX_W = 240px.
     expect(widths).toHaveLength(3);
-    expect(Math.max(...widths)).toBeLessThanOrEqual(104);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(240);
     await page.close();
   });
 

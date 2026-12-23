@@ -173,6 +173,7 @@ func (s *State) imprintExt(k *prep, in *kop.Instr) {
 		return
 	}
 	s.extClearImprinted(k)
+	s.rollUnlink(s.res.e.obj) // cast_mayrolling.go
 }
 
 // forgetImprinted is ExtForgetImprinted: the object the op's Obj ref names

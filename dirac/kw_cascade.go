@@ -112,6 +112,7 @@ func (s *State) cascade(k *prep, in *kop.Instr) {
 	for _, o := range ex[:ne] {
 		from := s.detach(o)
 		s.placeFrom(o, kop.ZoneLibrary, true, from, false, false)
+		s.SeenForget(o) // a random order (zone_seen.go)
 	}
 	s.g.nrem, s.g.remCnt = 0, 0
 	if found != NoObj {

@@ -120,7 +120,7 @@
 
 {#snippet handFan({ cardWidth, visible, raise }: { cardWidth: number; visible: number; raise: boolean })}
   {#if own}
-    <HandFan player={own} {cardWidth} {visible} {raise} {options} paymentActions={castableActions(decision, true, true)} autoPay={true} onCastPayment={(action) => intents.push({ cast: action.id })} />
+    <HandFan player={own} {cardWidth} {visible} {raise} {options} paymentActions={castableActions(decision, true, true)} autoPay={true} showChips={true} onCastPayment={(action) => intents.push({ cast: action.id })} />
   {/if}
 {/snippet}
 

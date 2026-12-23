@@ -162,9 +162,23 @@
   let viewportWidth = $state(typeof window === 'undefined' ? 0 : window.innerWidth);
   let viewportHeight = $state(typeof window === 'undefined' ? 0 : window.innerHeight);
 
-  // The plate only earns a column after its image resolves. Until then the
-  // common wire-only panel remains a complete, compact one-column ledger.
-  const layout = $derived(detailLayout(plateResolved, viewportWidth));
+  // When real card art is loaded and the object has no live board differences,
+  // show just the crisp single-column card plate instead of duplicating every
+  // line of printed text beside it on a laptop screen.
+  const hasLiveDiff = $derived(
+    card.damage > 0 ||
+      counterChips.length > 0 ||
+      ptNote !== null ||
+      card.tapped ||
+      card.attacking ||
+      (isCreature && card.summon_sick),
+  );
+  const compactPlate = $derived(plateResolved && !hasLiveDiff);
+  const layout = $derived(
+    compactPlate
+      ? { width: Math.min(272, Math.max(220, viewportWidth - 24)), sideBySide: false }
+      : detailLayout(plateResolved, viewportWidth),
+  );
   const placement = $derived(placePanel(anchor, viewportWidth, viewportHeight, layout.width));
   const setPlateResolved = (resolved: boolean) => (plateResolved = resolved);
 
@@ -202,13 +216,15 @@
   style:max-height="{placement.maxHeight}px"
   style:--plate-width="{PLATE_WIDTH}px"
   class:card-detail--has-plate={plateResolved}
+  class:card-detail--compact={compactPlate}
   class:card-detail--two-column={layout.sideBySide}
 >
   <!-- The printed card is a whole plate when art resolves, or absent. -->
   <div class="plate"><CardImage {card} size="large" fallback="none" onresolved={setPlateResolved} /></div>
 
-  <!-- The engine's object remains the loud instrument ledger, beside a plate
-       on a wide viewport and its complete one-column self otherwise. -->
+  <!-- The engine's object remains the loud instrument ledger when art is
+       missing or live state differs from the printed card. -->
+  {#if !compactPlate}
   <div class="ledger-column" data-ledger-column>
     <header class="head">
       <h2 class="name">{card.name}</h2>
@@ -276,6 +292,7 @@
       </footer>
     {/if}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -309,6 +326,23 @@
     box-shadow: var(--shadow-lift);
     overflow-y: auto;
     color: var(--ink-inst);
+  }
+
+  .card-detail--compact {
+    padding: 4px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  .card-detail--compact .plate {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-lift);
+    overflow: hidden;
+  }
+  .card-detail--compact .plate :global(.card-image) {
+    width: 100%;
   }
 
   /* The plate is absent until real art resolves. In the narrow fallback it

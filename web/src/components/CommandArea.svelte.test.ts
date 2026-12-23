@@ -237,7 +237,7 @@ describe('CommandArea — one seat"s commanders, on the board', () => {
     // an opponent's commander must be readable at any time, wherever it is
     expect(html.match(/role="button"/g)).toHaveLength(2);
     expect(html.match(/tabindex="0"/g)).toHaveLength(2);
-    expect(html.match(/aria-label="/g)).toHaveLength(2);
+    expect(html.match(/aria-label="P0 — /g)).toHaveLength(2);
     // and each accessible name says whose it is and where it is
     expect(html).toContain('P0 — Isamaru is in the command zone');
     expect(html).toContain('P0 — Edgar is in the library');

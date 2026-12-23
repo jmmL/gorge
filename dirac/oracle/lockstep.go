@@ -24,7 +24,14 @@ type RunConfig struct {
 	// took part in (diverged or not, after the panic recover), with that
 	// gorge side (CoverageOf walks its finished log).
 	Finish func(g *GorgeSide) `json:"-"`
+	// Stop, when set, is asked before the policy answers a decision both
+	// sides agreed on; true ends the game there with Stall StopStall (a
+	// scripted run whose script is spent, scenbridge.go).
+	Stop func(c *PickCtx) bool `json:"-"`
 }
+
+// StopStall is the Stall of a game RunConfig.Stop ended.
+const StopStall = "stopped"
 
 func (rc RunConfig) caps() (int, int32) {
 	n, t := rc.MaxDecisions, rc.MaxTurns
@@ -501,7 +508,12 @@ func LockstepLed(m *Matchup, seed uint64, lead, follow Side, pol Policy, rc RunC
 		if leadIsRef {
 			pg, _ = lead.(*GorgeSide)
 		}
-		a := pol.Pick(&PickCtx{D: &dl, G: pg, Seq: res.Decisions})
+		pc := &PickCtx{D: &dl, G: pg, Seq: res.Decisions}
+		if rc.Stop != nil && rc.Stop(pc) {
+			res.Stall, res.Turns = StopStall, oracleTurn(lead, follow)
+			return res
+		}
+		a := pol.Pick(pc)
 		res.Actions = append(res.Actions, a)
 		res.Decisions++
 		inSide = lead

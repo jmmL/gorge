@@ -62,7 +62,7 @@
                 data-payment-plan={plan.id}
                 use:pointerRelease
                 title={paymentPlanSummary(plan)}
-                onclick={(e) => castSuggested(action, plan.id, e.ctrlKey)}
+                onclick={(e) => castSuggested(action, plan.id, e.ctrlKey || e.metaKey)}
                 disabled={logic.busy}
               >{i === 0 ? 'Cast with suggested mana' : 'Cast with this mana plan'}</button>
             {/each}
@@ -73,7 +73,7 @@
                  is the action's only control and its only data-announce
                  node; under Auto-pay OFF the payment block does not render
                  at all (announceActions serves the button instead). -->
-            <button class="option payment-plan" type="button" data-announce={action.id} use:pointerRelease title="Cast, then choose the mana to pay with" onclick={(e) => logic.submitAnnounce(action, e.ctrlKey)} disabled={logic.busy}>Cast — choose mana</button>
+            <button class="option payment-plan" type="button" data-announce={action.id} use:pointerRelease title="Cast, then choose the mana to pay with" onclick={(e) => logic.submitAnnounce(action, e.ctrlKey || e.metaKey)} disabled={logic.busy}>Cast — choose mana</button>
           {/if}
         </div>
       {/each}
@@ -81,19 +81,19 @@
   {/if}
   {#if primary && !((placement === 'flyout' || placement === 'strip') && primary.kind === 'pass')}
     {#if primaryPick}<BotPickTag pick={primaryPick} />{/if}
-    <button class="primary" class:advised={primaryPick !== null} type="button" data-primary data-bot-pick={primaryPick !== null || undefined} use:pointerRelease onclick={(e) => logic.primaryClick(e.ctrlKey)} disabled={logic.busy}>
+    <button class="primary" class:advised={primaryPick !== null} type="button" data-primary data-bot-pick={primaryPick !== null || undefined} use:pointerRelease onclick={(e) => logic.primaryClick(e.ctrlKey || e.metaKey)} disabled={logic.busy}>
       {primary.label}
     </button>
   {/if}
   <div class="list">
     {#each announceCasts as action (action.id)}
       {@const advised = botPick.action(decision.seq, action.id)}
-      <button class="option" class:advised={advised !== null} type="button" data-announce={action.id} data-bot-pick={advised !== null || undefined} use:pointerRelease title="Cast, then choose the mana to pay with" onclick={(e) => logic.submitAnnounce(action, e.ctrlKey)} disabled={logic.busy}><span class="label">{action.label}</span>{#if advised}<BotPickTag pick={advised} />{/if}</button>
+      <button class="option" class:advised={advised !== null} type="button" data-announce={action.id} data-bot-pick={advised !== null || undefined} use:pointerRelease title="Cast, then choose the mana to pay with" onclick={(e) => logic.submitAnnounce(action, e.ctrlKey || e.metaKey)} disabled={logic.busy}><span class="label">{action.label}</span>{#if advised}<BotPickTag pick={advised} />{/if}</button>
     {/each}
     {#each genericListOptions(decision, primary, paymentBases, hideManualMana) as opt (opt.index)}
       {@const pickedAt = logic.picked.indexOf(opt.index)}
       {@const advised = botPick.option(decision.seq, opt.index)}
-      <button class="option" class:picked={pickedAt >= 0} class:advised={advised !== null} type="button" data-option={opt.index} data-bot-pick={advised !== null || undefined} use:pointerRelease onclick={(e) => logic.click(opt.index, { holdPriority: e.ctrlKey })} disabled={logic.busy}>
+      <button class="option" class:picked={pickedAt >= 0} class:advised={advised !== null} type="button" data-option={opt.index} data-bot-pick={advised !== null || undefined} use:pointerRelease onclick={(e) => logic.click(opt.index, { holdPriority: e.ctrlKey || e.metaKey })} disabled={logic.busy}>
         {#if pickedAt >= 0 && decision.max > 1}<span class="order">{pickedAt + 1}</span>{/if}
         <span class="label">{opt.label}</span>
         {#if advised}<BotPickTag pick={advised} />{/if}
@@ -101,7 +101,7 @@
     {/each}
   </div>
   {#if logic.showSubmit}
-    <button class="submit" type="button" data-submit use:pointerRelease onclick={(e) => logic.submit(e.ctrlKey)} disabled={!logic.canSubmit || logic.busy}>
+    <button class="submit" type="button" data-submit use:pointerRelease onclick={(e) => logic.submit(e.ctrlKey || e.metaKey)} disabled={!logic.canSubmit || logic.busy}>
       {decision.min === 0 ? 'Confirm' : decision.min === decision.max ? `Choose ${decision.min}` : `Choose ${decision.min}–${decision.max}`}
     </button>
   {/if}

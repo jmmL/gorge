@@ -20,6 +20,9 @@ import "strings"
 // RememberChanged$, RevealFirst$, ValidNewFace$ and Optional$ beside a
 // target (gorge's yes/no ask) refuse.
 func (lc *lowerCtx) setStateTurnUp(ps *params) error {
+	if d, ok := ps.get("Defined"); ok && strings.TrimSpace(d) == "ExiledWith" {
+		return lc.exwTurnUp(ps) // lower_avacyn.go
+	}
 	for _, k := range []string{"Defined", "Amount", "MinAmount", "Mandatory", "TargetMin", "TargetMax", "RememberChanged", "RevealFirst", "ValidNewFace"} {
 		if _, ok := ps.get(k); ok {
 			return refuse("SetState TurnFaceUp %s$", k)

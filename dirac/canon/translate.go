@@ -324,9 +324,10 @@ func (r *Translator) Action(a dirac.Action) Canon {
 			// a free cast from the hand (Omniscience): gorge offers it as
 			// the card's alternative cost (rules mayplay.go: "casting
 			// without paying the mana cost is itself an alternative cost",
-			// CR 118.9), after its other alternative costs (none in FDN
-			// the kernel offers): mode "", AltCostIndex 1
-			cm = 1 << 4
+			// CR 118.9), after its other alternative costs (the grants
+			// that apply, Jodah's {W}{U}{B}{R}{G}, then the card's own):
+			// mode "", AltCostIndex 1 + those
+			cm = uint8(1+r.S.FeatAltCostsBefore(r.D.Player, dirac.Obj(src))) << 4
 		case mode&0x18 == 0x18 && r.S.FeatMayPayLifeCast(r.D.Player, dirac.Obj(src)):
 			// a permission whose alternative cost is life (CR 118.9): gorge's
 			// "mayplay" option at AltCostIndex 1 (cast_staticpaylife.go); the

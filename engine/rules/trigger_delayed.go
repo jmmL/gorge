@@ -758,6 +758,16 @@ func (e *Engine) checkEventDelayedTriggers(ev events.Event, lki *state.Object,
 					r := refs
 					r.TriggerCard = attacker
 					r.TriggerSource = attacker
+					// The attacker's fire-time stamp, as the face walk
+					// takes it (triggerRememberedFor): an attacker that
+					// leaves and returns before this resolves is a new
+					// object TriggeredAttacker[LKICopy] no longer names
+					// (CR 400.7). Tamiyo Meets the Story Circle's -2/-0
+					// must not land on an Emissary of Soulfire that
+					// Distinguished Conjurer blinked in response.
+					if !DebugDelayedAttackerUnstamped {
+						r.TriggerRememberedStamps = e.fireTimeRememberedStamps([]state.Target{{Obj: attacker}})
+					}
 					fires = append(fires, makeFire(r))
 				}
 				continue
@@ -824,6 +834,11 @@ func (e *Engine) checkEventDelayedTriggers(ev events.Event, lki *state.Object,
 		})
 	}
 }
+
+// DebugDelayedAttackerUnstamped is the mutation switch: an event-matched
+// delayed Attacks copy carries no fire-time stamp for its attacker, so a
+// blinked attacker's new object still takes the body (the pre-fix behaviour).
+var DebugDelayedAttackerUnstamped bool
 
 // delayedFireAdmits runs the fire-time gates that decide whether an
 // event-matched delayed registration queues. A STATIC registration is Forge's

@@ -4,7 +4,7 @@
   import type { BotPolicyInfo, DeckReport, PairedBotChoice } from '../protocol';
   import DeckReportPanel from './DeckReportPanel.svelte';
   import ProtocolSetting from './ProtocolSetting.svelte';
-  import { VS_BOT_FORMATS, VS_BOT_MULLIGANS, VS_BOT_SEATS, deckLabel, deckTextTooLong, startPlayVsBot, type VsBotFormat, type VsBotMulligans, type VsBotSeats } from '../lib/playvsbot';
+  import { VS_BOT_FORMATS, VS_BOT_MULLIGANS, VS_BOT_SEATS, cardSets, deckCardSet, deckLabel, policyCardSet, deckTextTooLong, startPlayVsBot, type VsBotFormat, type VsBotMulligans, type VsBotSeats } from '../lib/playvsbot';
 
   // The landing-page entry point that sits the player down against bots: a
   // duel, or (Commander only) a pod of three or four seats, one of them yours.
@@ -81,8 +81,22 @@
     substitute = consent;
     void runCheck();
   }
-  const formatDecks = $derived(decks.filter((d) => d.format === format));
-  const formatPolicies = $derived(policies.filter((p) => p.formats.includes(format)));
+  // Card set toggle (FDN / MH3): offered when the constructed decks span more than one set. It narrows both deck
+  // pickers to that set's decks, and the bot picker to the bots named for it ("mh3-..."); a set no bot is named for
+  // keeps the unprefixed bots and the server default. A Random seat is drawn here from the set's decks, since the
+  // server's own random pick would mix sets.
+  const sets = $derived(cardSets(decks.filter((d) => d.format === 'constructed'), policies));
+  let cardSet = $state('');
+  const activeSet = $derived(format === 'constructed' && sets.length > 1 ? (sets.includes(cardSet) ? cardSet : sets[0]) : '');
+  const setOwnBots = $derived(activeSet !== '' && policies.some((p) => policyCardSet(p.name, sets) === activeSet));
+  const formatDecks = $derived(
+    decks.filter((d) => d.format === format && (activeSet === '' || deckCardSet(d) === activeSet || deckCardSet(d) === '')),
+  );
+  const formatPolicies = $derived(
+    policies.filter(
+      (p) => p.formats.includes(format) && (activeSet === '' || policyCardSet(p.name, sets) === (setOwnBots ? activeSet : '')),
+    ),
+  );
   const defaultLabel = $derived(policies.find((p) => p.name === defaultPolicy)?.label ?? defaultPolicy);
   const chosenPolicy = $derived(policies.find((p) => p.name === (botPolicy || defaultPolicy)));
   const formatPairedBots = $derived(pairedBots.filter((b) => !b.formats?.length || b.formats.includes(format)));
@@ -129,6 +143,20 @@
     if (pairedBot !== 'off' && !formatPairedBots.some((b) => b.name === pairedBot)) pairedBot = '';
   }
 
+  function chooseSet(next: string) {
+    cardSet = next;
+    humanDeck = '';
+    botDeck = '';
+    botPolicy = '';
+    if (setOwnBots) botPolicy = formatPolicies[0]?.name ?? '';
+  }
+
+  // randomSetDeck draws a playable deck of the chosen card set for a seat left on Random.
+  function randomSetDeck(): string {
+    const pool = formatDecks.filter((d) => !d.refused && deckCardSet(d) === activeSet);
+    return pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)].id : '';
+  }
+
   async function start() {
     if (deckTextTooLong(deckText)) {
       error = 'That list is too long to send.';
@@ -138,7 +166,10 @@
     error = null;
     const asked = latestCheck;
     try {
-      const join = await startPlayVsBot(format, humanDeck, botDeck, mulligans, botPolicy, pairedBot, seats, deckText, substitute);
+      const inSet = activeSet !== '' && seats === 2;
+      const human = inSet && !humanDeck && deckText.trim() === '' ? randomSetDeck() : humanDeck;
+      const bot = inSet && !botDeck ? randomSetDeck() : botDeck;
+      const join = await startPlayVsBot(format, human, bot, mulligans, botPolicy, pairedBot, seats, deckText, substitute);
       window.location.href = join;
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -170,6 +201,16 @@
       </label>
     {/each}
   </div>
+  {#if activeSet !== ''}
+    <div class="formats" role="radiogroup" aria-label="card set" data-testid="card-set">
+      {#each sets as s (s)}
+        <label class="format">
+          <input type="radio" name="vsbot-set" value={s} checked={activeSet === s} onchange={() => chooseSet(s)} />
+          <span>{s}</span>
+        </label>
+      {/each}
+    </div>
+  {/if}
   {#if format === 'commander'}
     <label class="mulligans">
       <span>Seats</span>
@@ -230,7 +271,7 @@
     <label class="picker">
       <span>Bot</span>
       <select aria-label="Bot" bind:value={botPolicy} data-testid="bot-policy">
-        <option value="">{defaultLabel ? `Server default (${defaultLabel})` : 'Server default'}</option>
+        {#if !setOwnBots}<option value="">{defaultLabel ? `Server default (${defaultLabel})` : 'Server default'}</option>{/if}
         {#each formatPolicies as p (p.name)}
           <option value={p.name}>{policyLabel(p)}</option>
         {/each}

@@ -267,10 +267,17 @@ describe('HandFan — the hand-card peek', () => {
               visible: s.left < x && x < s.right && s.top < y && y < s.bottom, nextLeft: n.left };
           }, { obj, selector });
           // Without real overlap this test would pass even with the stacking bug.
+          // Payment shortcuts stay on their own card's exposed left strip so a
+          // player never reads CAST/PLAY as belonging to the neighbour; icon
+          // and badge anchors clear the neighbour's left edge over its face.
           expect(geometry.buttonWidth).toBeGreaterThan(0);
           expect(geometry.visible).toBe(true);
-          expect(geometry.overlap).toBe(true);
-          expect(geometry.x).toBeGreaterThan(geometry.nextLeft);
+          if (kind === 'payment') {
+            expect(geometry.x).toBeLessThan(geometry.nextLeft);
+          } else {
+            expect(geometry.overlap).toBe(true);
+            expect(geometry.x).toBeGreaterThan(geometry.nextLeft);
+          }
           const hit = await hitAt(geometry.x, geometry.y);
           expect(hit.obj).toBe(obj);
           expect(hit.button, `${obj}: ${JSON.stringify(hit)}`).toBe(true);
@@ -313,7 +320,7 @@ describe('HandFan — the hand-card peek', () => {
             const x = n.left + 2;
             const y = n.top + 8;
             return {
-              x, y, nextLeft: n.left, affordanceLeft: a.left,
+              x, y, nextLeft: n.left, affordanceLeft: a.left, affordanceRight: a.right,
               insideNext: n.left < x && x < n.right && n.top < y && y < n.bottom,
               // Precondition: the fixture’s cards really overlap.
               overlap: n.left < document.querySelector(`[data-obj="${o}"]`)!.getBoundingClientRect().right,
@@ -322,9 +329,14 @@ describe('HandFan — the hand-card peek', () => {
           expect(probe.insideNext, `${obj}: probe point ${probe.x},${probe.y} must lie in card ${Number(obj) + 1}`).toBe(true);
           expect(probe.overlap, `${obj}: the fixture must overlap`).toBe(true);
           // Proven non-vacuous: with the fix reverted the affordance covers the
-          // point (see the report’s `Fails without the fix`); the shipped fix
-          // moves its left edge clear of it.
-          expect(probe.affordanceLeft, `${obj}: affordance left ${probe.affordanceLeft} must clear the neighbour left edge ${probe.nextLeft}`).toBeGreaterThan(probe.x);
+          // point (see the report’s `Fails without the fix`); payment shortcuts
+          // stay entirely to the left of the neighbour, while icon/badge anchors
+          // sit strictly to the right of the neighbour's exposed left edge.
+          if (selector === '.payment-shortcut') {
+            expect(probe.affordanceRight, `${obj}: payment shortcut right ${probe.affordanceRight} must stay left of neighbour ${probe.nextLeft}`).toBeLessThanOrEqual(probe.nextLeft);
+          } else {
+            expect(probe.affordanceLeft, `${obj}: affordance left ${probe.affordanceLeft} must clear the neighbour left edge ${probe.nextLeft}`).toBeGreaterThan(probe.x);
+          }
           const hit = await page.evaluate(([px, py]) => {
             const el = document.elementFromPoint(px, py);
             return {

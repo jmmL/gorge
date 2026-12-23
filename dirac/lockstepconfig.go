@@ -460,6 +460,7 @@ func (s *State) addXOptions(k *prep, d *Decision, e *stackEntry, mx, hi int, av 
 	if n, ok := s.flashXCap(k, e); ok {
 		mx, hi = min(mx, n), min(hi, n) // a Spell.XCostLE<N> self flash grant (cast_flashxcap.go)
 	}
+	hi = s.xResourceCapHi(k, hi) // a pick or delve credit pays mana, never the announced life or energy (cast_xclamp.go)
 	base := s.buildCost(k)
 	anyColor := s.bld().bfl&bflAnyColor != 0
 	// pays: X = x is payable. An announced convoke pick pays one generic of

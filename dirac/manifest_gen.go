@@ -929,6 +929,8 @@ func (s *State) execExtGen(k *prep, in *kop.Instr) (ok, done bool) {
 		return s.exchangeLifeExt(k, in) // act_exchangelife.go
 	case kop.ExtExileFaceDown:
 		return s.exileFaceDownExt(k, in) // zone_exilefacedownmove.go
+	case kop.ExtExileTurnUpExw:
+		return s.exileTurnUpExwExt(k, in) // zone_exileturnup.go
 	case kop.ExtLearn:
 		return s.learnExt(k, in) // act_learn.go
 	case kop.ExtMeld:

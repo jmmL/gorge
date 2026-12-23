@@ -110,6 +110,13 @@ type Options struct {
 	// uniform random subset of them instead of the lowest card IDs. False:
 	// the original dealer, bit-identical; with no overflow the two agree.
 	UnbiasedDeal bool
+	// KeepSeen (exp 193): a world keeps each card the seat knows where it
+	// lies (a scried card kept on top, a card it put back, an opponent's card
+	// it saw go to hand; dirac State.Known, zone_seen.go). False (the
+	// default since exp 245): worlds are dealt as before 193, re-dealing every
+	// hidden card, so crowned bots play bit-identically. (193's branch had
+	// this on by default, as ForgetSeen false.)
+	KeepSeen bool
 	// InstWin != InstWinOff (instwin.go) restricts the seat's
 	// own-turn instant-speed casts to a combat / response window.
 	InstWin uint8

@@ -2,11 +2,13 @@ Accursed Marauder
 Aerie Auxiliary
 Aether Spike
 Ajani Fells the Godsire
+Amped Raptor
 Amphibian Downpour
 Angel of the Ruins
 Annoyed Altisaur
 Arcbound Condor
 Argent Dais
+Ashling, Flame Dancer
 Basking Broodscale
 Bespoke Battlewagon
 Birthing Ritual
@@ -26,8 +28,10 @@ Chthonian Nightmare
 Collective Resistance
 Colossal Dreadmask
 Conduit Goblin
+Consign to Memory
 Consuming Corruption
 Contaminated Landscape
+Copycrook
 Corrupted Shapeshifter
 Cranial Ram
 Cursed Mirror
@@ -55,8 +59,12 @@ Eldrazi Ravager
 Eldrazi Repurposer
 Electrozoa
 Emerald Medallion
+Emissary of Soulfire
 Emrakul's Messenger
+Emrakul, the World Anew
 Envoy of the Ancestors
+Essence Reliquary
+Etched Slith
 Etherium Pteramander
 Eviscerator's Insight
 Evolution Witness
@@ -108,6 +116,7 @@ Inspired Inventor
 Inventor's Axe
 Island
 It That Heralds the End
+Izzet Generatorium
 Jet Medallion
 Jolted Awake
 Junk Diver
@@ -117,6 +126,7 @@ Kozilek's Command
 Kozilek's Unsealing
 Kudo, King Among Bears
 Legion Leadership
+Lethal Throwdown
 Lion Umbra
 Malevolent Rumble
 Mandibular Kite
@@ -144,14 +154,17 @@ Ocelot Pride
 Ondu Knotmaster
 Ophiomancer
 Party Thrasher
+Path of Annihilation
 Pearl Medallion
 Pearl-Ear, Imperial Advisor
 Perilous Landscape
 Petrifying Meddler
 Phelia, Exuberant Shepherd
+Phlage, Titan of Fire's Fury
 Phyrexian Ironworks
 Pinnacle Monk
 Plains
+Planar Genesis
 Polluted Delta
 Priest of Titania
 Propagator Drone
@@ -209,10 +222,12 @@ Sundering Eruption
 Suppression Ray
 Swamp
 Sylvan Safekeeper
+Tamiyo Meets the Story Circle
 Tamiyo, Inquisitive Student
 Temperamental Oozewagg
 Tempest Harvester
 Territory Culler
+The Creation of Avacyn
 The Hunger Tide Rises
 Thief of Existence
 Thraben Charm
@@ -227,6 +242,7 @@ Twisted Landscape
 Twisted Riddlekeeper
 Ugin's Labyrinth
 Unfathomable Truths
+Unstable Amulet
 Urza's Cave
 Urza's Incubator
 Utter Insignificance

@@ -75,7 +75,7 @@ const hand: CardView[] = names.map((name, i) => ({
 // sends and what lib/cardoptions groups by.
 const options: CardOptions = {
   byObj: new Map<number, Option[]>([
-    [1, [{ index: 0, kind: 'cast', label: 'Cast Squire', obj: 1, player: 0 }]],
+    [1, [{ index: 0, kind: 'ability', label: 'Activate Squire', obj: 1, player: 0 }]],
     [2, [
       { index: 1, kind: 'target', label: 'Squire', obj: 2, player: 0 },
       { index: 2, kind: 'target', label: 'Vanguard of Rose', obj: 2, player: 0 },
@@ -110,7 +110,7 @@ const player: PlayerView = {
 mount(HandFan, {
   target: document.querySelector('#stage')!,
   props: {
-    player, width: 560, options,
+    player, width: 560, options, showChips: true,
     paymentActions: [{
       id: 'pay-bearscape', cast: { object: 3, face: 0, origin: 'hand' },
       label: 'Cast Bearscape',

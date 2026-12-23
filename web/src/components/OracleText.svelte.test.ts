@@ -14,7 +14,7 @@ describe('OracleText — the printed card\u2019s rules text renders its symbols'
     const { html } = render(OracleText, { props: { text: 'Sacrifice a {B} permanent.' } });
     expect(html).toContain('mana-symbols--inline');
     expect(html).toContain('pip p-b');
-    expect(html).toContain('B</span>');
+    expect(html).toMatch(/<span class="pip p-b[^"]*" title="B" aria-label="B">[\s\S]*?<svg\b/);
   });
 
   it('{2/B} draws the split twobrid pip', () => {
@@ -28,10 +28,21 @@ describe('OracleText — the printed card\u2019s rules text renders its symbols'
     expect(html).toContain('pip p-split p-w-x');
   });
 
-  it('{T} draws the outlined tap icon, not a mana pip', () => {
+  it('{T} draws the sculpted curved tap SVG icon inside a circular disc, not a mana pip', () => {
     const { html } = render(OracleText, { props: { text: '{T}: Add {C}.' } });
+    expect(html).toContain('ic ic--tap');
     expect(html).toContain('title="tap"');
-    expect(html).toContain('title="tap">T</span>');
+    expect(html).toContain('aria-label="tap"');
+    expect(html).toMatch(/<span class="ic ic--tap[^"]*" title="tap" aria-label="tap"><svg\b/);
+    expect(html).not.toContain('title="tap">T</span>');
+  });
+
+  it('{Q} draws the sculpted curved untap SVG icon inside a circular disc', () => {
+    const { html } = render(OracleText, { props: { text: '{Q}: Add {G}.' } });
+    expect(html).toContain('ic ic--untap');
+    expect(html).toContain('title="untap"');
+    expect(html).toContain('aria-label="untap"');
+    expect(html).toMatch(/<span class="ic ic--untap[^"]*" title="untap" aria-label="untap"><svg\b/);
   });
 
   it('{TK} stays literal braced text — never dropped, never guessed at', () => {

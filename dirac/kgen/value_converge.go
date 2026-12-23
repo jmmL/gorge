@@ -34,7 +34,7 @@ func (lc *lowerCtx) convergeValue() (lValue, error) {
 	if tr.Event != "ETB" || tr.Batch || !self {
 		return lValue{}, fmt.Errorf("Count$Converge in a %s trigger", tr.Event)
 	}
-	if tr.XBound || tr.SpentBound {
+	if tr.XBound || tr.SpentBound || tr.CastHandBound {
 		return lValue{}, fmt.Errorf("Count$Converge beside a bound X or spend")
 	}
 	tr.ConvergeBound = true

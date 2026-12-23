@@ -3,11 +3,13 @@ Accursed Marauder	6ccb61926d045c55	520	1/1		1/1
 Aerie Auxiliary	bd9387b52a6697e2	373	1/1		1/1	
 Aether Spike	a6a7099c195764da	441	0/0		2/2	
 Ajani Fells the Godsire	80ba94bdc6cebbdf	358	0/0		0/0	
+Amped Raptor	4bc94a43145e785b	339	1/1		1/1	
 Amphibian Downpour	483cfbbf59157b74	569	1/1		2/2	
 Angel of the Ruins	d857343afcedcf2c	13	2/2		1/1	
 Annoyed Altisaur	3b39cf64b2cedea4	258	0/0		0/0	
 Arcbound Condor	6d3bf10437f48483	322	2/2		1/3	f0/t1/opt:n,f0/t1/opt:y
 Argent Dais	2b9fed6705679963	433	2/2		1/1	
+Ashling, Flame Dancer	fd7ced2049dac785	311	1/1		1/1	
 Basking Broodscale	eb6b376961dcd8d7	476	2/2		1/3	f0/t0/opt:n,f0/t0/opt:y
 Bespoke Battlewagon	3efa19e8c877dfdc	400	5/5		1/1	
 Birthing Ritual	e05e9bd9ac2fdea8	387	1/1		1/1	
@@ -27,8 +29,10 @@ Chthonian Nightmare	0867e3052c9530d5	1448	2/2		1/1
 Collective Resistance	f422d39c357d5a80	280	0/0		2/2	
 Colossal Dreadmask	72aad26b33293ad1	239	2/2		1/1	
 Conduit Goblin	e68e67aac703abb7	448	2/2		1/1	
+Consign to Memory	732960dd2ead0a1c	369	1/1		4/4	
 Consuming Corruption	46358b8e6c0fadf7	450	0/0		2/2	
 Contaminated Landscape	0a90b0b4586230c7	450	3/3		1/1	
+Copycrook	0789cc923efcaee2	262	0/0		0/0	
 Corrupted Shapeshifter	43c72c2f167e3d5a	234	0/0		0/0	
 Cranial Ram	9f4fb3b6f65b3eda	422	2/2		1/1	
 Cursed Mirror	cfb9743ff49d3a26	541	1/1		1/1	
@@ -56,8 +60,12 @@ Eldrazi Ravager	49c46499e4afee35	7	3/3		1/1
 Eldrazi Repurposer	cb331175adab3358	439	2/2		1/1	
 Electrozoa	35c8312c45926813	476	2/2		1/1	
 Emerald Medallion	e9cda15f0aac6f8e	444	0/0		0/0	
+Emissary of Soulfire	49695cbae1c30b96	423	2/2		1/1	
 Emrakul's Messenger	5fac83f11283f62b	513	1/1		1/1	
+Emrakul, the World Anew	4349f33ad819e66c	55	2/2		1/1	
 Envoy of the Ancestors	8e9386fcbe009635	423	1/1		1/1	
+Essence Reliquary	77e9a41911de6a50	383	1/1		1/1	
+Etched Slith	892ebc5ca2a837fd	409	1/1		1/1	
 Etherium Pteramander	e49d13614d36c2fd	392	1/1		1/1	
 Eviscerator's Insight	151c6ffe5b2a0ebd	825	0/0		4/4	
 Evolution Witness	2514c4c5cd459680	468	2/2		1/1	
@@ -109,6 +117,7 @@ Inspired Inventor	074d78e9432dd201	488	1/1		1/1
 Inventor's Axe	0e295d5202518064	580	3/3		1/1	
 Island	763c67ef7a27eaf5	12587	1/1		0/1	ix:resp
 It That Heralds the End	7570df17a497db11	273	0/0		0/0	
+Izzet Generatorium	893c63983cfa4dcd	392	1/1		1/1	
 Jet Medallion	c33ce849c3bb6cfa	442	0/0		0/0	
 Jolted Awake	1c91201c99d0a785	104	1/1		2/2	
 Junk Diver	0159d3e8d2758a35	402	1/1		1/1	
@@ -118,6 +127,7 @@ Kozilek's Command	b22a83874656c0cf	79	0/0		3/4	f0/s/x0
 Kozilek's Unsealing	12ccec343b8ea8a9	493	2/2		1/1	
 Kudo, King Among Bears	bcceaf70d028c667	367	0/0		0/0	
 Legion Leadership	efdc752056a722dc	444	1/1		2/2	
+Lethal Throwdown	af113c2273826c89	398	0/0		2/2	
 Lion Umbra	df937df7d5a79c79	338	0/0		2/2	
 Malevolent Rumble	fd50caa0b18fb6b3	519	0/0		2/2	
 Mandibular Kite	5f19e89369943863	505	2/2		1/1	
@@ -145,14 +155,17 @@ Ocelot Pride	b4f7bcca4b2d490d	479	1/1		1/1
 Ondu Knotmaster	6e03f4db0a7c93ce	789	1/1		2/2	
 Ophiomancer	95387e6676bb7752	440	1/1		1/1	
 Party Thrasher	c3fdd760fe5e6be0	439	1/1		1/1	
+Path of Annihilation	19ef615b94a9ed40	276	2/2		1/1	
 Pearl Medallion	77de09c04c113a3f	435	0/0		0/0	
 Pearl-Ear, Imperial Advisor	f7158ce702035ebb	511	1/1		1/1	
 Perilous Landscape	fc01be9376cc1a59	679	3/3		1/1	
 Petrifying Meddler	fe9d4bd38235685a	385	1/1		1/1	
 Phelia, Exuberant Shepherd	6d07e4375d0c1259	600	1/1		1/1	
+Phlage, Titan of Fire's Fury	b7b0939eb329563f	357	3/3		3/3	
 Phyrexian Ironworks	d445b31fbc78b6e0	433	2/2		1/1	
 Pinnacle Monk	3042be655389f125	537	3/3		1/1	
 Plains	82d63a695487e567	13688	1/1		0/1	ix:resp
+Planar Genesis	fd078f11d1895df0	389	0/0		2/2	
 Polluted Delta	2632d70257c6929a	652	1/1		1/1	
 Priest of Titania	801249adc6b6762c	549	1/1		1/1	
 Propagator Drone	c24127f420fd493c	514	1/1		1/1	
@@ -210,10 +223,12 @@ Sundering Eruption	f6b347f89260389a	429	1/1		2/2
 Suppression Ray	1d89ce0f9a3d80d7	615	1/1		2/2	
 Swamp	342b413902f441c3	10625	1/1		0/1	ix:resp
 Sylvan Safekeeper	577978847a54f45f	447	1/1		1/1	
+Tamiyo Meets the Story Circle	d3ddbba0c23ccdb0	425	0/0		0/0	
 Tamiyo, Inquisitive Student	af0cfd2d6df625c8	441	5/5		1/1	
 Temperamental Oozewagg	8294f4cbd1039030	428	1/1		1/1	
 Tempest Harvester	25b5e7accf19b5ab	491	2/2		1/1	
 Territory Culler	bcfb8b06542b5550	367	1/1		1/1	
+The Creation of Avacyn	bdda131f48a4071c	413	0/0		0/0	
 The Hunger Tide Rises	90264f948a738c19	479	0/0		0/0	
 Thief of Existence	e32b079e2e9b3a12	232	1/1		1/1	
 Thraben Charm	3f2f362fa5fa1058	550	0/0		2/2	
@@ -228,6 +243,7 @@ Twisted Landscape	088a18db361ba75e	828	3/3		1/1
 Twisted Riddlekeeper	3f6e5adc02e4157e	150	1/1		1/1	
 Ugin's Labyrinth	4575ed2556453a98	779	3/3		1/3	f0/t0/opt:n,f0/t0/opt:y
 Unfathomable Truths	a54245622cbcbbc4	532	0/0		2/2	
+Unstable Amulet	f909899fcdb13a89	364	4/4		1/1	
 Urza's Cave	5eaf7852b36bc0df	1035	2/2		1/1	
 Urza's Incubator	86345cc506ac669c	499	0/0		0/0	
 Utter Insignificance	3c4cf4ceba6e6067	544	1/1		2/2	

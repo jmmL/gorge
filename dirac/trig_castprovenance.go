@@ -59,3 +59,39 @@ func (s *State) bindTrigProv(a *kop.Ability, tobj Obj) {
 		s.pend[s.npend-1].trigAmt = n
 	}
 }
+
+// bindTrigCastHand binds the pending trigger just queued
+// (kop.Tf6CastHandBound): its x is 1 when tobj entered as the resolving spell
+// ctrl cast from their own hand, else 0 (Amped Raptor's "then if you cast it
+// from your hand"; gorge reads the permanent's kept CastInfo as the node
+// resolves, the same answer). The body's condition reads x.
+//
+//go:noinline
+func (s *State) bindTrigCastHand(tobj Obj, ctrl uint8) {
+	if s.npend == 0 || s.pend[s.npend-1].trigObj != tobj || tobj == NoObj {
+		return
+	}
+	v := objWord(0)
+	if e := s.resSpellOf(tobj); e != nil && s.castFromHandBy(e, ctrl) {
+		v = 1
+	}
+	s.pend[s.npend-1].x = v
+}
+
+// unbindTrigCastHandGone clears a Tf6CastHandBound trigger's bound x when
+// its source is no longer the permanent that entered: gorge reads
+// TriggeredCard's CastInfo as the node resolves, and a permanent that left
+// the battlefield is a new object with no cast history (CR 400.7), so
+// Amped Raptor sacrificed in response exiles nothing (exp 179 ev9 fx-mh3
+// pair 469).
+func (s *State) unbindTrigCastHandGone(k *prep, e *stackEntry) {
+	if e.kind != seTrigger || e.ab >= abCascade || s.res.e.x == 0 {
+		return
+	}
+	if k.t.Cards[e.card].Abilities[e.ab].Trig.Flags6&kop.Tf6CastHandBound == 0 {
+		return
+	}
+	if ob := &s.objs[e.obj]; ob.zone != kop.ZoneBattlefield || ob.ver != e.srcVer {
+		s.res.e.x = 0
+	}
+}

@@ -1,0 +1,9 @@
+# Cards dirac must not lower until gorge plays them correctly. One row per card:
+# card <TAB> gorge bug <TAB> the scenario that shows it (dirac/oracle/testdata/scenbridge/scenarios).
+# Found 21 Dec 2026 by the MH3 port scenarios. None lowers today. TestGorgeGateCardsNotLowered fails
+# once kgen lowers one: fix gorge first, make the named scenario pass (the scenario bridge
+# reports it "pass": go run ./dirac/oracle/cmd/scenbridge -suite), then delete the row in the same change.
+Primal Prayers	the {E} alternative cost is not enforced in the main phase: a mana-value-3 creature casts free with 0 energy (gorge audit mode; from a scripted start the cast is correctly not offered)	mh3-port/primal-prayers.json#probe-no-energy-main-phase
+Nethergoyf	escape offers only X=0 and exiles nothing: a free {2}{B} escape without the four-card-types exile	mh3-port/nethergoyf.json#escape-with-four-types-in-three-cards
+Ulamog, the Defiler	the keyword stays the literal Annihilator:X and never triggers	mh3-port/ulamog-the-defiler.json#annihilator-equals-counters
+Detective's Phoenix	the MayPlay ValidSA Spell.Bestow permission from the graveyard is ignored: no bestow cast from the graveyard	mh3-port/detectives-phoenix.json#bestow-from-graveyard-collecting-evidence

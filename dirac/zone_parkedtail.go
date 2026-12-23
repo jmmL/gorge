@@ -131,6 +131,9 @@ func (s *State) finishDigTail(k *prep) {
 			j := s.rng.IntN(i + 1)
 			rest[i], rest[j] = rest[j], rest[i]
 		}
+		for i := 0; i < nr; i++ {
+			s.SeenForget(rest[i]) // a random order (zone_seen.go)
+		}
 	}
 	if rz == kop.ZoneLibrary && fl&kop.DigRestTop != 0 {
 		for i := nr - 1; i >= 0; i-- {

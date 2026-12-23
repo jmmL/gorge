@@ -397,13 +397,12 @@
     max-height: none;
   }
   .seat-panel.wide {
-    /* Leave the shard's compact top lane clear even when seven opening cards
-       make this panel tall on a narrow board. It remains the central body,
-       shifted down by one small instrument lane rather than competing with it. */
-    top: calc(50% + 3rem);
+    /* Leave the shard's compact top lane clear while letting opening hands
+       render large and legible even on a 768px-tall laptop screen. */
+    top: calc(50% + 1.25rem);
     transform: translate(-50%, -50%);
-    width: min(94%, 1120px);
-    max-height: calc(100% - 7rem);
+    width: min(96%, 1180px);
+    max-height: calc(100% - 3rem);
     align-items: center;
   }
   .seat-panel > :global(*) {

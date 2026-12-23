@@ -103,27 +103,15 @@ Oracle:probe
 	}
 }
 
-// TestImprintCrossAbilityRefuses: a read in another ability than the writer's
-// stays refused by name for a face the persistent-Imprinted shape does not
-// cover (Superior Foes of Spider-Man), and the card-level check refuses an
-// ability that reads the set without writing it. The probe below now lowers:
+// TestImprintCrossAbilityRefuses: the card-level check refuses an ability
+// that reads the set without writing it. (Superior Foes of Spider-Man, once
+// the named cross-ability refusal here, lowers as a rolling play permission
+// since exp 179: lower_rollingplay_test.go.) The probe below now lowers:
 // the source keeps its Imprinted list (CardDef.ImpPersist), so the activated
 // reader reads what the enters trigger imprinted (lower_imppersist.go).
 // Oblivious Bookworm's Pump ImprintCards$ TriggeredCard is the persist
 // shape's writer, so it now lowers too (TestTurnFaceUpValidCauseForms).
 func TestImprintCrossAbilityRefuses(t *testing.T) {
-	for _, c := range []struct{ name, want string }{
-		{"Superior Foes of Spider-Man", "Defined$ Imprinted outside a DigUntil ImprintFound$"},
-	} {
-		var got []string
-		for _, rf := range lowerCorpusCard(t, c.name).Refusals {
-			got = append(got, rf.Reason)
-		}
-		if !strings.Contains(strings.Join(got, "\n"), c.want) {
-			t.Errorf("%s: refusals %v, want %q", c.name, got, c.want)
-		}
-	}
-
 	const src = `Name:Imprint Cross Probe
 ManaCost:1 W
 Types:Creature Human

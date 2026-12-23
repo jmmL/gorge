@@ -75,6 +75,7 @@ const (
 	osChampioned                  // (T10) a ChampionedBy set
 	osNum                         // a StoreSVar number (act_storenum.go): o the value as an int16, kind's high nibble the SVar name
 	osEncoded                     // a Cipher card o exiled encoded on the creature src (kw_cipher.go); live while src is at sver and o in exile
+	osRoll                        // a rolling play grant over o made by any incarnation of src (cast_mayrolling.go); sver is o's ver, live while o stays exiled
 )
 
 // The kind and flag nibbles of osRec.kind.
@@ -324,6 +325,10 @@ func (s *State) osGC() {
 		}
 		if r.osKind() == osNum {
 			return false // a number lives until its object leaves the battlefield (numClear), never by a reader's reach
+		}
+		if r.osKind() == osRoll {
+			ob := &s.objs[r.o]
+			return ob.zone != kop.ZoneExile || ob.ver != r.sver // cast_mayrolling.go
 		}
 		if s.osLiveNow(r) {
 			return false

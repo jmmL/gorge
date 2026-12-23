@@ -81,9 +81,12 @@ const TABLE_MIN_HEIGHT = 160;
 export function tableAnchor(action: Box | null, board: Box, vp: Viewport, obstacle: Box | null = null): TableAnchor {
   const right = action ? vp.w - action.right : vp.w - board.right + TABLE_INSET;
   let bottom = action ? vp.h - action.top + TABLE_GAP : vp.h - board.bottom + TABLE_INSET;
-  // The dock is far wider than the obstacle, so any dock whose right edge is
-  // past the obstacle's left edge spans it: lift the dock above it.
-  if (obstacle && vp.w - right > obstacle.left) bottom = Math.max(bottom, vp.h - obstacle.top + OBSTACLE_GAP);
+  // Only lift above bottom-anchored obstacles (the Feedback pill in rail mode).
+  // A vertical edge tab parked in the upper half when the rail is hidden must
+  // never shove the prompt up across the opponent's battlefield.
+  if (obstacle && obstacle.top > vp.h / 2 && vp.w - right > obstacle.left) {
+    bottom = Math.max(bottom, vp.h - obstacle.top + OBSTACLE_GAP);
+  }
   const maxHeight = Math.max(TABLE_MIN_HEIGHT, vp.h - bottom - (board.top + TABLE_TOP_ROOM));
   return { right: Math.round(right), bottom: Math.round(bottom), maxHeight: Math.round(maxHeight) };
 }

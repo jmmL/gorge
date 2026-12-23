@@ -492,7 +492,7 @@ describe('CardTile keyword marks', () => {
     const { html } = render(CardTile, {
       props: { card: card({ keywords: ['Flying', 'Protection from red', 'Protection from blue'] }) },
     });
-    expect(html.match(/class="mark[^"]*">PRO</g)).toHaveLength(1);
-    expect(html).toMatch(/class="mark[^"]*">FL</);
+    expect(html.match(/class="kw-icon[^"]*" title="Protection" aria-label="Protection">/g)).toHaveLength(1);
+    expect(html).toMatch(/class="kw-icon[^"]*" title="Flying" aria-label="Flying">[\s\S]*?<svg\b/);
   });
 });

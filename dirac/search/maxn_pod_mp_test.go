@@ -68,15 +68,18 @@ func podOpts() Options {
 // open-list world deal came to draw gorge's redeal stream, redeal_order.go),
 // under the
 // heuristic leaf (a VecEvaluator) and the fake network (split vectors); the
-// option off allocates no vector.
+// option off allocates no vector. The digests hash float scores, so they are
+// pinned per GOARCH (pinnedDigest): arm64 fuses multiply-adds that amd64
+// rounds twice (exp 245: the Mac failed these pins at the very commit that set
+// them, e6a6dc4f1a, while linux/amd64 passes).
 func TestMaxNOffIsBitIdentical(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		ev   Evaluator
-		want uint64
+		want map[string]uint64
 	}{
-		{"heur", HeuristicLeaf{}, 0x19edcfb84ead6d91},
-		{"net", &fakeNet{val: -1}, 0x603eb13d29a7f61f},
+		{"heur", HeuristicLeaf{}, map[string]uint64{"amd64": 0x19edcfb84ead6d91, "arm64": 0x19edcfb84ead6d91}},
+		{"net", &fakeNet{val: -1}, map[string]uint64{"amd64": 0x603eb13d29a7f61f, "arm64": 0xcb37b7845adaa05f}},
 	} {
 		sr := NewSearcher(podOpts(), tc.ev, Heuristic{})
 		if sr.t.nwv != nil || sr.t.ewv != nil {
@@ -86,9 +89,8 @@ func TestMaxNOffIsBitIdentical(t *testing.T) {
 		if searched == 0 || maxN != 0 {
 			t.Fatalf("%s: %d searches, %d under max^n", tc.name, searched, maxN)
 		}
-		if got != tc.want {
-			t.Errorf("%s: digest %016x, want %016x (%d searches)", tc.name, got, tc.want, searched)
-		}
+		pinnedDigest(t, tc.name, got, tc.want)
+		t.Logf("%s: %d searches", tc.name, searched)
 	}
 }
 

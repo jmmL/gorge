@@ -295,8 +295,13 @@ describe('SeatPanel — the mulligan round', () => {
     const { html } = render(SeatPanel, { props: props(view(keepAsk, hand)) });
     expect(html).toContain('data-prompt');
     expect(html).toContain('data-options');
-    // the hand, as cards: CardTile's per-object anchor, one per card
-    for (const c of hand) expect(html).toContain(`data-obj="${c.id}"`);
+    // the hand, as CardImage cards inside keep-card buttons, one per card
+    expect(html).toContain(`data-card-count="${hand.length}"`);
+    for (const c of hand) {
+      expect(html).toContain(`<div class="keep-card`);
+      expect(html).toContain(`aria-label="${c.name}"`);
+    }
+    expect(html.match(/class="keep-card\b/g)).toHaveLength(hand.length);
     // the choices, labelled by what pressing them does
     expect(html).toContain('data-option="0"');
     expect(html).toContain('Keep this hand');

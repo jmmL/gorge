@@ -128,7 +128,10 @@ func (s *State) ctrCostPayable(sl Slot, p uint8, a *kop.Ability) bool {
 	if a.Cost.Flags&kop.CostRemoveCtr != 0 && s.perms[sl].ctrN(s, int(a.Cost.Ctr)) < int(a.Cost.N) {
 		return false
 	}
-	return a.Cost.Flags&kop.CostPayEnergy == 0 || s.energyPayable(SeatIx(p), &a.Cost)
+	if a.Cost.Flags&kop.CostPayEnergy == 0 {
+		return true
+	}
+	return int(s.g.energy[SeatIx(p)]) >= int(a.Cost.N)+s.energyHeld(s.k(), p) // cost_energypair.go
 }
 
 // ctrBesideGrant reports whether p has an activatable counter-cost gap while

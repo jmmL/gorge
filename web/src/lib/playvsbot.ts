@@ -9,6 +9,32 @@ export function deckLabel(d: DeckInfo): string {
   return details.length === 0 ? d.name : `${d.name} — ${details.join(' · ')}`;
 }
 
+/**
+ * deckCardSet is a deck's card set (FDN, MH3), read from the set code in its name (FDN_top_00001_WB,
+ * Trophy_FDN_top_..., MH3_top_00022_WU); '' when the name carries none. The lobby's card set toggle groups by it.
+ */
+export function deckCardSet(d: DeckInfo): string {
+  const m = /(?:^|_)([A-Z0-9]{3})_top_/.exec(d.name) ?? /(?:^|_)([A-Z0-9]{3})_top_/.exec(d.id);
+  return m ? m[1] : '';
+}
+
+/** policyCardSet is a bot's card set from its name's "<set>-" prefix (mh3-po is MH3); '' when it has none. */
+export function policyCardSet(name: string, sets: readonly string[]): string {
+  const i = name.indexOf('-');
+  const p = i > 0 ? name.slice(0, i).toUpperCase() : '';
+  return sets.includes(p) ? p : '';
+}
+
+/**
+ * cardSets lists the card sets of the constructed decks for the toggle: sets no bot claims by prefix first (the
+ * server's own set, whose bots carry no prefix), then the rest alphabetically. Decks with no set are left out.
+ */
+export function cardSets(decks: readonly DeckInfo[], policies: readonly { name: string }[]): string[] {
+  const all = [...new Set(decks.map(deckCardSet).filter(Boolean))].sort();
+  const claimed = new Set(policies.map((p) => policyCardSet(p.name, all)).filter(Boolean));
+  return [...all.filter((s) => !claimed.has(s)), ...all.filter((s) => claimed.has(s))];
+}
+
 /** The formats the play-vs-bot entry point offers, in the order shown. */
 export const VS_BOT_FORMATS = [
   { value: 'commander', label: 'Commander' },

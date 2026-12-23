@@ -244,4 +244,15 @@ describe('images', () => {
     expect(calls.length).toBe(1);
     expect(await all).toEqual([null, null, null]);
   });
+  it('stores art_crop per cache key so token lookups never overwrite a real card art_crop', async () => {
+    const { env } = fakeEnv({
+      Forest: { image_uris: { normal: '/art/blob/forest.jpg', art_crop: '/art/blob/forest.art.jpg' } },
+      'Forest Token': { image_uris: { normal: '/art/blob/tok.jpg' } },
+    });
+    const im = createImages(env);
+    await im.url('Forest');
+    expect(im.artUrl('Forest')).toBe('/art/blob/forest.art.jpg');
+    await im.url('Forest', { isToken: true, types: 'Land', pt: '0/0', printedPt: '0/0' });
+    expect(im.artUrl('Forest')).toBe('/art/blob/forest.art.jpg');
+  });
 });

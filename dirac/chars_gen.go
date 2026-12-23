@@ -844,6 +844,14 @@ func (s *State) kwGen(k *prep, sl Slot) kop.KwMask {
 	if !lost && s.nkwx != 0 {
 		m |= s.supKw(sl) // grants an ended loss had suppressed
 	}
+	if !lost && s.fxM.has(sl) && k.gen != nil {
+		// a copy's keyword exceptions are layer 1 (CR 707.9b, 613.1a): an
+		// Aura's loss zeroed perm.ovr.kw at its onset (loseAllOnset), and
+		// once the Aura is gone they apply again (Corrupted Shapeshifter's
+		// vigilance after Thief of Existence exiles Utter Insignificance;
+		// exp 179 ev12 std-mh3 pair 1496)
+		m |= s.copyExcKw(k, sl)
+	}
 	s.eachOverrideTs(k, sl, func(o *kop.Override, ts uint16) {
 		if !lost || ts >= lts {
 			m |= o.AddKw

@@ -133,6 +133,9 @@ func (s *State) libPlaceRandomTop(seat uint8, n int, rev bool) {
 		j := s.rng.IntN(i + 1)
 		pl.lib[lo+i], pl.lib[lo+j] = pl.lib[lo+j], pl.lib[lo+i]
 	}
+	for i := 0; i < n; i++ {
+		s.SeenForget(pl.lib[lo+i]) // a random order (zone_seen.go)
+	}
 }
 
 // libPlaceShuffleBottom shuffles seat's group at the bottom of its library
@@ -146,6 +149,9 @@ func (s *State) libPlaceShuffleBottom(seat uint8, n int) {
 	for i := n - 1; i > 0; i-- {
 		j := s.rng.IntN(i + 1)
 		pl.lib[lo+i], pl.lib[lo+j] = pl.lib[lo+j], pl.lib[lo+i]
+	}
+	for i := 0; i < n; i++ {
+		s.SeenForget(pl.lib[lo+i]) // a random order (zone_seen.go)
 	}
 }
 

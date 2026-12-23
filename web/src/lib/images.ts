@@ -51,12 +51,13 @@ class ArtPending extends Error {}
 // keys from this one constant — a future bump cannot silently strand a
 // fixture on the old namespace again (CardDetail.geometry.ts did exactly
 // that on this bump).
-export const IMAGE_KEY = 'gorge.img.v3.';
+export const IMAGE_KEY = 'gorge.img.v5.';
 const KEY = IMAGE_KEY;
+export const ART_KEY = 'gorge.art.v1.';
 
 type Scryfall = {
-  image_uris?: { normal?: string };
-  card_faces?: { name?: string; image_uris?: { normal?: string } }[];
+  image_uris?: { normal?: string; art_crop?: string };
+  card_faces?: { name?: string; image_uris?: { normal?: string; art_crop?: string } }[];
 };
 
 /**
@@ -95,6 +96,7 @@ export function createImages(src: Partial<ImageSource> = {}) {
     storage: src.storage === undefined ? safeStorage() : src.storage,
   };
   const memo = new Map<string, string | null>();
+  const artMemo = new Map<string, string | null>();
   const pending = new Map<string, Promise<string | null>>();
   const queue: (() => void)[] = [];
   let offlineUntil = 0;
@@ -106,8 +108,14 @@ export function createImages(src: Partial<ImageSource> = {}) {
     // point at still-served immutable blobs containing incorrectly chosen art.
     try { const v = env.storage?.getItem(KEY + name); return v === null || v === undefined ? undefined : v || null; } catch { return undefined; }
   }
+  function artFromStorage(name: string): string | null | undefined {
+    try { const v = env.storage?.getItem(ART_KEY + name); return v === null || v === undefined ? undefined : v || null; } catch { return undefined; }
+  }
   function toStorage(name: string, url: string | null) {
     try { env.storage?.setItem(KEY + name, url ?? ''); } catch { /* quota or private mode */ }
+  }
+  function artToStorage(name: string, url: string | null) {
+    try { env.storage?.setItem(ART_KEY + name, url ?? ''); } catch { /* quota or private mode */ }
   }
 
   // Scryfall asks for <=10 req/s. A request that finds nothing else in flight
@@ -120,7 +128,7 @@ export function createImages(src: Partial<ImageSource> = {}) {
     if (queue.length) env.setTimeout(drain, SPACING);
   }
 
-  async function lookup(name: string, endpoint: string): Promise<string | null> {
+  async function lookup(name: string, endpoint: string, ck: string): Promise<string | null> {
     // Same-origin, not Scryfall directly: cmd/gorged's /art/named (and, for
     // tokens, /art/token) proxies and caches Scryfall on the server
     // (art.go / art_token.go), so every viewer's browser only ever talks to
@@ -155,6 +163,14 @@ export function createImages(src: Partial<ImageSource> = {}) {
         face?.image_uris?.normal ??
         j.card_faces?.[0]?.image_uris?.normal ??
         null;
+      const artPath =
+        j.image_uris?.art_crop ??
+        face?.image_uris?.art_crop ??
+        j.card_faces?.[0]?.image_uris?.art_crop ??
+        null;
+      const artFull = artPath ? withBase(artPath) : null;
+      artMemo.set(ck, artFull);
+      artToStorage(ck, artFull);
       return path ? withBase(path) : null;
     } finally {
       settled = true;
@@ -188,7 +204,7 @@ export function createImages(src: Partial<ImageSource> = {}) {
         // too, so a source that went offline after this was queued doesn't
         // still fire the request once its slot comes up.
         if (offline()) { resolve(null); return; }
-        lookup(name, endpoint).then((u) => { memo.set(ck, u); toStorage(ck, u); resolve(u); })
+        lookup(name, endpoint, ck).then((u) => { memo.set(ck, u); toStorage(ck, u); resolve(u); })
           .catch((e) => {
             if (e instanceof ArtPending) {
               // The server is still fetching this name: ask again later,
@@ -209,7 +225,20 @@ export function createImages(src: Partial<ImageSource> = {}) {
     return p;
   }
 
-  return { url, offline };
+  /** Returns the cached Scryfall native art_crop URL if the server provided one. */
+  function artUrl(name: string, facts?: ImageFacts): string | null {
+    if (name === '') return null;
+    const ck = facts?.isToken === true ? tokenCacheKey(name, facts) : name;
+    if (artMemo.has(ck)) return artMemo.get(ck) ?? null;
+    const stored = artFromStorage(ck);
+    if (stored !== undefined) {
+      artMemo.set(ck, stored);
+      return stored;
+    }
+    return null;
+  }
+
+  return { url, artUrl, offline };
 }
 
 export const images = createImages();

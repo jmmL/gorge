@@ -75,7 +75,7 @@ export const HAND_MIN = 0.3;
 export const HAND_MAX = 1;
 export const HAND_SCALE_MIN = 0.6;
 export const HAND_SCALE_MAX = 1.6;
-export const HAND_SCALE_DEFAULT = 1.2;
+export const HAND_SCALE_DEFAULT = 1.05;
 export const MAX_ROWS = 3;
 
 export interface Region {
@@ -203,7 +203,7 @@ export function defaultProfile(): LayoutProfile {
       table: { ...PRESET_SHAPES.duel.table },
       regions: cloneRegions(PRESET_SHAPES.duel.regions),
       cards: { stacking: true, overflow: 'overlap', artBelow: 58, outlines: false },
-      hand: { visible: 0.6, scale: HAND_SCALE_DEFAULT, raise: true },
+      hand: { visible: 0.8, scale: HAND_SCALE_DEFAULT, raise: true },
       panels: { rail: 'hidden', railWidth: defaultRailWidth(), partner: 'opposite', partnerWidth: defaultPartnerWidth(), log: 'remember', prompt: { placement: 'table', x: 0.6, y: 0.12 } },
     },
     'duel',

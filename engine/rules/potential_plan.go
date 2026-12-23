@@ -1642,6 +1642,34 @@ func (e *Engine) potentialModeBaseCost(p state.PlayerID, id state.ObjID, f *card
 	case potentialModeBaseCostKicked:
 		kc, ok := kickerCost(f)
 		return cost.Plus(kc), ok
+	case potentialModeBaseCostKickedAlt:
+		// The and/or Kicker (CR 601.2b, 702.33b): each part is its own
+		// optional additional cost, so the per-part cast is the base plus the
+		// part (or both) it selects -- the same total the hand walk's two-part
+		// branch offers and beginCast charges. Without this row the potential
+		// planner answered "shape" and the per-part casts were offered only
+		// when the floating pool already paid them (Wastescape Battlemage,
+		// exp 179: never kicked in about 4,000 casts).
+		c1, c2, ok := twoPartKickerCosts(f)
+		switch mode {
+		case "kicked1":
+			return cost.Plus(c1), ok
+		case "kicked2":
+			return cost.Plus(c2), ok
+		}
+		return cost.Plus(c1.Plus(c2)), ok
+	case potentialModeBaseCostEmerged:
+		// Emerge (CR 702.119a): the emerge cost with its mandatory creature
+		// sacrifice, less the largest mana value among the creatures p could
+		// sacrifice -- the cheapest reduced cost, since the reduction comes
+		// off the generic part only and so never grows with the mana value.
+		// The witness is then confirmed by the potential walk's offerEmerge,
+		// and the sacrifice ask (emergeSacPayable) offers each candidate the
+		// floated witness still pays. Without this row the planner answered
+		// "shape" and the emerged cast was offered only when the floating
+		// pool already paid it (Twisted Riddlekeeper, Herigast and
+		// Crabomination, exp 281).
+		return e.emergeOfferCost(p, id, f, func(Cost) bool { return true })
 	case potentialModeBaseCostMultikick:
 		// CR 702.43: the offer prices the base plus ONE payment; the count
 		// ask (multikickAsk) settles how many afterwards, exactly the kicked
@@ -3118,6 +3146,11 @@ const (
 	potentialModeBaseCostReplicated
 	potentialModeBaseCostSquadded
 	potentialModeBaseCostMutated
+	// potentialModeBaseCostKickedAlt: the and/or Kicker's per-part casts
+	// (kicked1, kicked2, kickedboth; legal_walk_hand.go's two-part branch).
+	potentialModeBaseCostKickedAlt
+	// potentialModeBaseCostEmerged: the Emerge cast (emerge.go).
+	potentialModeBaseCostEmerged
 )
 
 var potentialModeBaseCostCodes = state.NewStrCodes(
@@ -3146,6 +3179,10 @@ var potentialModeBaseCostCodes = state.NewStrCodes(
 	state.StrEntry[potentialModeBaseCostCode]{Key: "prototype", Val: potentialModeBaseCostPrototype},
 	state.StrEntry[potentialModeBaseCostCode]{Key: "suspend", Val: potentialModeBaseCostSuspend},
 	state.StrEntry[potentialModeBaseCostCode]{Key: "mutated", Val: potentialModeBaseCostMutated},
+	state.StrEntry[potentialModeBaseCostCode]{Key: "kicked1", Val: potentialModeBaseCostKickedAlt},
+	state.StrEntry[potentialModeBaseCostCode]{Key: "kicked2", Val: potentialModeBaseCostKickedAlt},
+	state.StrEntry[potentialModeBaseCostCode]{Key: "kickedboth", Val: potentialModeBaseCostKickedAlt},
+	state.StrEntry[potentialModeBaseCostCode]{Key: "emerged", Val: potentialModeBaseCostEmerged},
 )
 
 // planFaceIdx is the Descriptor.FaceIdx of e.planFace on object id: 1 + its

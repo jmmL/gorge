@@ -134,7 +134,7 @@ func TestUnreadEffectParamCorpusCarriers(t *testing.T) {
 			"i/imagecrafter.txt",
 			"j/jukai_liberator.txt",
 			"m/mistform_mutant.txt",
-			"r~s_of_life.txt",
+			"r/roots_of_life.txt",
 			"s/standardize.txt",
 			"s/stenn_paranoid_partisan.txt",
 			"t/turnabout.txt",

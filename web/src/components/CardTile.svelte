@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { keywordTexts } from '../lib/keywordtext';
   import type { CardView } from '../protocol';
   import CardImage from './CardImage.svelte';
   import CardDetail from './CardDetail.svelte';
+  import KeywordIcons from './KeywordIcons.svelte';
   import { HoverCard, type AnchorRect } from '../lib/carddetail.svelte';
   import OptionPicker from './OptionPicker.svelte';
   import { ACTION_GLYPHS, tileOptions as tileOptionsOf, type CardOptions } from '../lib/cardoptions';
@@ -10,6 +10,8 @@
   import { pointerRelease } from '../lib/pointer';
   import { botPick } from '../lib/botpick.svelte';
   import { combatBoard } from '../lib/combatboard.svelte';
+  import { autoPayPreview } from '../lib/autopaypreview.svelte';
+  import { cardFrame } from '../lib/cardframe';
 
   /**
    * CardTile is the battlefield/stack/strip face of one object. It has no
@@ -98,38 +100,12 @@
     open0?: boolean;
   } = $props();
 
-  // Ability shorthand for the keywords players scan for during combat. A
-  // keyword with no shorthand is deliberately NOT drawn as a mark: an
-  // unexplained two-letter code is worse than no code, and the full list is
-  // one hover away on the card itself. Parameterised keywords ("Protection
-  // from red") keep their head word, so they match on the head.
-  const MARKS: Record<string, string> = {
-    flying: 'FL', deathtouch: 'DT', 'double strike': 'DS', 'first strike': 'FS',
-    lifelink: 'LL', trample: 'TR', vigilance: 'VG', menace: 'MN',
-    reach: 'RC', hexproof: 'HX', indestructible: 'ID', haste: 'HA',
-    protection: 'PRO', ward: 'WD',
-  };
-  // Deduped: two keywords can share a mark ("Protection from red" and
-  // "Protection from blue" are both PRO, or a keyword granted twice), and the
-  // marks are a keyed each, so a repeat threw each_key_duplicate on every
-  // re-render of the tile. The full list stays one hover away (allMarks).
-  const marks = $derived([
-    ...new Set(
-      (card.keywords ?? [])
-        .map((k) => {
-          const lower = k.toLowerCase();
-          return MARKS[lower] ?? MARKS[lower.split(' ')[0]];
-        })
-        .filter((m): m is string => m !== undefined),
-    ),
-  ]);
-  // Three marks is what fits across a 90px face at a countable size. Past
-  // that the tile says how many more there are and the inspector spells them
-  // all out; six unreadable codes stacked over the art help nobody.
-  const MARK_CAP = 3;
-  const shownMarks = $derived(marks.slice(0, MARK_CAP));
-  const hiddenMarks = $derived(marks.length - shownMarks.length);
-  const allMarks = $derived(keywordTexts(card.keywords).join(', '));
+  const hasHaste = $derived(
+    (card.keywords ?? []).some((k) => k.toLowerCase().split(' ')[0] === 'haste'),
+  );
+  const isDevoid = $derived(
+    (card.keywords ?? []).some((k) => /^devoid\b/i.test(k)),
+  );
 
   // Counters, sorted so a map's iteration order can never reach the rendered
   // output (determinism contract). Two letters, not one: P1P1 and a poison
@@ -203,11 +179,28 @@
   // with, or target), and the pending decision offers it something.
   const advised = $derived(tileOptions ? botPick.obj(card.id) : null);
 
+  // Colour-matched border for battlefield art tiles so every permanent reads
+  // as a distinct, physical piece on the felt (including multicolour & Devoid).
+  const tileFrame = $derived(
+    cardFrame(card.mana_cost ?? '', card.types, card.name, isDevoid).tileBorder,
+  );
+
+  // Tracks whether CardImage resolved a native Scryfall art_crop (so we skip
+  // the CSS zoom fallback used only for un-cropped normal card scans).
+  let nativeArtCrop = $state(false);
+
   // Board blocking (lib/combatboard): the attacker's letter, worn by the
   // attacker and by each creature picked to block it.
   const combatTag = $derived(combatBoard.tags.get(card.id) ?? null);
   function onTileClick(e: MouseEvent): void {
-    if (combatBoard.click(card.id)) e.stopPropagation();
+    if (combatBoard.click(card.id)) {
+      e.stopPropagation();
+      return;
+    }
+    if (tileOptions && tileOptions.tone === 'initiative' && tileOptions.list.length === 1) {
+      e.stopPropagation();
+      tileOptions.post(tileOptions.list[0].index, false, e.ctrlKey || e.metaKey);
+    }
   }
 
   function capture(): void {
@@ -226,7 +219,10 @@
   class:tapped={faceTapped ?? card.tapped}
   class:sick={isCreature && card.summon_sick}
   class:attacking={card.attacking}
+  class:autopay-tap={autoPayPreview.has(card.id)}
   class:art
+  class:art-native={art && nativeArtCrop}
+  style:--tile-frame={tileFrame}
   data-obj={card.id}
   data-combat-role={combatTag?.role}
   data-combat-armed={combatTag?.armed || undefined}
@@ -243,18 +239,21 @@
   aria-describedby={hover.show ? `card-detail-${card.id}` : undefined}
 >
   <div class="slot">
-    <div class="face"><CardImage {card} {size} pt={false} /></div>
+    <div class="face"><CardImage {card} {size} pt={false} artOnly={art} onartcrop={(v) => (nativeArtCrop = v)} /></div>
     {#if art}<span class="art-name" aria-hidden="true">{card.name}</span>{/if}
 
     {#if combatTag}
       <span class="combat-tag data" data-combat-tag={combatTag.letter} title={combatTag.role === 'attacker' ? `Attacker ${combatTag.letter}` : combatTag.letter === '?' ? 'Now click the attacker to block' : `Blocks attacker ${combatTag.letter}`}>{combatTag.role === 'blocker' && combatTag.letter !== '?' ? '⛨' : ''}{combatTag.letter}</span>
     {/if}
 
-    {#if shownMarks.length}
-      <div class="marks data" title={allMarks}>
-        {#each shownMarks as m (m)}<span class="mark">{m}</span>{/each}
-        {#if hiddenMarks > 0}<span class="mark mark--more">+{hiddenMarks}</span>{/if}
+    {#if card.keywords?.length}
+      <div class="marks">
+        <KeywordIcons keywords={card.keywords} cap={3} size={art ? 13 : 15} />
       </div>
+    {/if}
+
+    {#if isCreature && card.summon_sick && !card.tapped && !card.attacking && !hasHaste}
+      <span class="sick-zzz" aria-hidden="true" title="Summoning sick">zZz</span>
     {/if}
 
     {#if counters.length || showStats || walkerLoyalty}
@@ -267,7 +266,7 @@
         {#if showStats || walkerLoyalty}
           <div class="stats">
             {#if showStats && card.damage > 0}<span class="stats__dmg data" title="damage marked">{card.damage}</span>{/if}
-            {#if isCreature}<span class="stats__pt data" title="current power/toughness">{card.power}/{card.toughness}</span>{/if}
+            {#if isCreature}<span class="stats__pt data" class:damaged={card.damage > 0} title="current power/toughness">{card.power}/{card.toughness}</span>{/if}
             {#if walkerLoyalty}<span class="stats__loyalty data" title="loyalty">{loyalty}</span>{/if}
           </div>
         {/if}
@@ -290,9 +289,10 @@
 
 </div>
 
-{#if tileOptions}
+{#if tileOptions && combatTag === null}
   <!-- Outside the role=button tile: OptionPicker owns the one shared direct /
-       radial / long-list affordance used by every board anchor. -->
+       radial / long-list affordance used by every board anchor. Suppressed while
+       combatBoard renders the cleaner board-native attack/block badge. -->
   <OptionPicker {tileOptions} subject="for {card.name}" {open0} collapseTapActions />
 {/if}
 
@@ -340,10 +340,14 @@
      from the attacking rim (which is an inset shadow on the slot and means
      something else), so the two never overwrite each other. */
   .card-tile[data-tone='initiative'] {
-    box-shadow: 0 0 0 2px var(--initiative);
+    box-shadow:
+      0 0 0 2px var(--initiative),
+      0 0 10px color-mix(in srgb, var(--initiative) 55%, transparent);
   }
   .card-tile[data-tone='offered'] {
-    box-shadow: 0 0 0 2px var(--offered);
+    box-shadow:
+      0 0 0 2px var(--offered),
+      0 0 10px color-mix(in srgb, var(--offered) 55%, transparent);
   }
   .card-tile[data-tone=''] {
     box-shadow: none;
@@ -405,24 +409,136 @@
   .card-tile.art .slot {
     overflow: hidden;
     border-radius: var(--radius-card);
+    aspect-ratio: 626 / 457;
   }
-  .card-tile.art .face :global(.card-image img) {
-    transform: scale(1.9);
-    transform-origin: 50% 25%;
+  .card-tile.art:not(.art-native) .face :global(.blank__title) {
+    display: none;
+  }
+  .card-tile.art:not(.art-native) .face :global(.card-image img) {
+    transform: scale(2.15);
+    transform-origin: 50% 21%;
+  }
+  /* Uncropped native landscape art tile with a tactile coloured border and
+     title bar ABOVE the art so nothing covers the artwork. */
+  /* Uncropped native landscape art tile: title ABOVE the art, full art
+     rectangle in the middle, keywords + P/T on ONE footer row BELOW the art —
+     nothing overlaps the artwork at all. */
+  .card-tile.art-native {
+    padding: 3px;
+    border-radius: calc(var(--radius-card) + 2px);
+    background: var(--tile-frame, #7d828c);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.18);
+    height: auto;
+    transition: transform 0.14s ease-out, filter 0.14s ease-out;
+  }
+  .card-tile.art-native.tapped {
+    transform: rotate(9deg);
+    filter: brightness(0.76) saturate(0.75);
+  }
+  .card-tile.art-native.tapped .slot {
+    width: var(--w);
+    aspect-ratio: auto;
+  }
+  .card-tile.art-native .slot {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    aspect-ratio: auto;
+    height: auto;
+    border-radius: calc(var(--radius-card) - 1px);
+    overflow: hidden;
+    background: color-mix(in srgb, var(--felt-sunk) 92%, #000);
+  }
+  .card-tile.art-native .art-name {
+    position: static;
+    order: -1;
+    flex: 0 0 100%;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 2px 5px;
+    background: color-mix(in srgb, var(--felt-sunk) 92%, #000);
+    border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  }
+  .card-tile.art-native .face {
+    position: static;
+    transform: none;
+    flex: 0 0 100%;
+    width: 100%;
+    height: auto;
+    line-height: 0;
+  }
+  .card-tile.art-native.tapped .face {
+    transform: none;
+  }
+  .card-tile.art-native .face :global(.card-image--crop) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 626 / 457;
+    border-radius: 0;
+  }
+  .card-tile.art-native .face :global(.card-image--crop img) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .card-tile.art-native .marks {
+    position: absolute;
+    bottom: 4px;
+    left: 4px;
+    padding: 0;
+    max-width: none;
+    z-index: 2;
+  }
+  .card-tile.art-native .band :global(.stats__loyalty) {
+    background: #231e2c;
+    color: #fffdf8;
+    border: 1.5px solid var(--gilt, #d4ad62);
+    border-radius: 4px 4px 8px 8px;
+    padding: 1px 5px;
+    font-weight: 700;
+  }
+  .card-tile.art-native .band {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    left: auto;
+    padding: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    z-index: 2;
+  }
+  .card-tile.art-native .counters {
+    justify-content: flex-end;
+    padding: 0;
+  }
+  .card-tile.art-native .stats {
+    font-size: var(--t-12);
+  }
+  .card-tile.art-native .sick-zzz {
+    bottom: auto;
+    top: 1.55rem;
+    right: 4px;
   }
   .art-name {
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
-    padding: 1px 3px;
-    background: color-mix(in srgb, var(--felt-sunk) 78%, transparent);
+    padding: 2px 4px;
+    background: color-mix(in srgb, var(--felt-sunk) 82%, transparent);
     color: var(--ink);
-    font-size: var(--t-12);
-    line-height: 1.3;
+    font-size: var(--t-11);
+    font-weight: 600;
+    line-height: 1.25;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    z-index: 2;
   }
   /* Summoning sickness dims the card, not its numbers — the whole reason to
      look at a sick creature is to check whether it can attack yet. The dim is
@@ -505,27 +621,38 @@
     to { filter: brightness(1.25); }
   }
 
-  /* Top left: keyword marks, as one band rather than scattered ink. */
+  /* Keyword icons: tucked cleanly above the bottom P/T band so printed card
+     titles at the top stay completely unobstructed. */
   .marks {
     position: absolute;
-    top: 2px;
+    bottom: 1.7rem;
     left: 2px;
     display: flex;
     flex-wrap: wrap;
-    gap: 1px;
+    gap: 2px;
     max-width: calc(100% - 4px);
+    z-index: 2;
   }
-  .mark {
+  /* Subtle summoning-sickness marker above the P/T band on the right, clear of
+     both the mana cost at top-right and keyword icons at bottom-left. */
+  .sick-zzz {
+    position: absolute;
+    bottom: 1.7rem;
+    right: 3px;
+    z-index: 2;
+    font: 700 var(--t-10)/1.1 var(--font-ui);
+    color: var(--ink-dim);
     background: color-mix(in srgb, var(--felt-sunk) 86%, transparent);
-    color: var(--ink);
-    font-size: var(--t-12);
-    line-height: 1.35;
-    letter-spacing: -0.03em;
-    padding: 0 2px;
-    border-radius: 2px;
+    padding: 1px 3px;
+    border-radius: 3px;
+    pointer-events: none;
   }
-  .mark--more {
-    color: var(--ink-faint);
+  .stats__pt.damaged {
+    color: var(--ember);
+  }
+  /* Static verdigris ring on lands auto-pay plans to tap for the hovered card. */
+  .card-tile.autopay-tap {
+    box-shadow: 0 0 0 2px var(--verdigris), 0 0 8px color-mix(in srgb, var(--verdigris) 50%, transparent) !important;
   }
 
   /* The bottom band: everything that has happened to this object, on one

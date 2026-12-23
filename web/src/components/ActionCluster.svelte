@@ -179,7 +179,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--sp-2);
-    padding: 0.55rem 0.9rem;
+    padding: 0.45rem 0.7rem;
     border: 1px solid color-mix(in srgb, var(--gilt) 70%, #fff);
     border-radius: 10px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--gilt) 88%, #fff) 0%, var(--gilt) 100%);
@@ -224,9 +224,13 @@
     max-width: 100%;
     font-family: var(--font-ui);
     font-size: var(--t-12);
+    line-height: 1.2;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   kbd {
     flex: none;

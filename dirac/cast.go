@@ -357,6 +357,7 @@ func (s *State) pushBuild(k *prep) {
 				s.clearExileCounter(e.obj) // it leaves exile: the counter does not follow (CR 400.7, repl_exilectr.go)
 			}
 		}
+		s.exwCastFrom(e.obj, ob.zone) // zone_exiledwith.go
 		ob.zone = kop.ZoneStack
 		ob.ver++
 		if s.g.enteredOn && z == kop.ZoneGraveyard {

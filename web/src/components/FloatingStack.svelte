@@ -41,7 +41,7 @@
        hand and the Pass button: a near-table prompt sits above the centre
        lane's controls in the opponent's half, so the two never cover each
        other, and the edge tabs are higher up. */
-    right: var(--sp-3);
+    right: 2.25rem;
     bottom: 11rem;
     z-index: 20;
     width: min(19rem, 34%);

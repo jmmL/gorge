@@ -226,6 +226,24 @@ type realSide struct {
 	// generated: the table is kgen's, whose ChGen* asks have their own canonical forms.
 	generated bool
 	tr        canon.Translator
+	// preDecide, when set, sees the kernel's state at every decision it
+	// reaches, before elision; true means it changed the state and the
+	// decision is posed again (SetPreDecide).
+	preDecide func(*dirac.State) bool
+}
+
+// SetPreDecide installs f on a kernel side (a no-op on any other Side): it
+// sees the state at every decision the kernel reaches, before a lone option
+// is elided, and returns true when it changed the state, so that the
+// decision is built again from the changed position. The scenario bridge
+// applies its stand-ins here, at the decision gorge applied them at: from
+// the gorge side's PreStep the kernel has not yet stepped past the previous
+// answer (a step change still to come would empty a seeded pool, and a lone
+// pass would be elided before the seed made a cast legal).
+func SetPreDecide(s Side, f func(*dirac.State) bool) {
+	if r, ok := s.(*realSide); ok {
+		r.preDecide = f
+	}
 }
 
 // OccupancyHook, when set, sees the kernel's state at every decision the
@@ -265,7 +283,22 @@ func (r *realSide) stackAbility(srcCard, card dirac.CardID, ab uint8) uint8 {
 }
 
 func (r *realSide) Step() CDecision {
-	r.s.StepInto(&r.d)
+	if r.preDecide == nil {
+		r.s.StepInto(&r.d)
+	} else {
+		// StepInto as StepOne + Elide (TestStepOneIsStepInto), with the hook
+		// between reaching a decision and answering a lone option.
+		for {
+			r.s.StepOne(&r.d)
+			if r.d.Kind != dirac.DkNone && r.preDecide(&r.s) {
+				continue
+			}
+			if r.d.Kind == dirac.DkNone || !r.s.Elides(&r.d) {
+				break
+			}
+			r.s.Elide(&r.d)
+		}
+	}
 	if OccupancyHook != nil {
 		OccupancyHook(&r.s)
 	}

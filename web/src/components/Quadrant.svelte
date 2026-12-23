@@ -177,7 +177,7 @@
               {/if}
               {#each slot.groups as g (g.render)}
                 <div class="item">
-                  <CardStack group={g} attachments={g.cards.length === 1 ? attachedTo(player.battlefield, g.cards[0].id) : []} {options} art={sz.compact} />
+                  <CardStack group={g} attachments={g.cards.length === 1 ? attachedTo(player.battlefield, g.cards[0].id) : []} {options} art={true} />
                 </div>
               {/each}
             </div>
@@ -243,8 +243,12 @@
     flex: 1;
     min-height: 0;
     display: flex;
-    gap: 6px;
+    gap: 12px;
     padding: 6px;
+  }
+  .body > :global(:first-child:not(.rows)) {
+    padding-right: 10px;
+    border-right: 1px solid color-mix(in srgb, var(--edge-felt) 90%, var(--ink-faint));
   }
   .rows {
     flex: 1;

@@ -1107,6 +1107,11 @@ type lTrigger struct {
 	// (gorge playerSpecQualifierNonActive on the owner seat;
 	// kop.Tf6DrawerNotActive, beside WhoseOpp).
 	DrawerNotActive bool
+	// CastHandBound: a self-ETB body reads "if you cast it from your hand"
+	// (ConditionDefined$ TriggeredCard | ConditionPresent$
+	// Card.wasCastFromYourHandByYou), bound into x as it triggers
+	// (kop.Tf6CastHandBound; lower_casthandbound.go).
+	CastHandBound bool
 
 	// Taps lowered from a non-Static$ Mode$ TapsForMana (lower_tapsformana.go):
 	// only a tap paying a mana ability's cost (kop.Tf5TapsForMana), by a

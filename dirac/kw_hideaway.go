@@ -128,6 +128,7 @@ func (s *State) applyAskHide(k *prep, a Action) bool {
 		pl.libLo += uint8(nr)
 		for i := 0; i < nr; i++ {
 			pl.libBottom(rest[i])
+			s.SeenForget(rest[i]) // a random order (zone_seen.go)
 		}
 	}
 	s.g.nlook = 0

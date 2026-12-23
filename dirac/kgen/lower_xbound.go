@@ -27,6 +27,9 @@ import "fmt"
 // trigger reading it (gorge reads the source's live or cleared X).
 func (lc *lowerCtx) xBound() error {
 	tr := lc.ab.Trigger
+	if tr != nil && tr.CastHandBound {
+		return fmt.Errorf("Count$xPaid beside a bound cast-from-hand read (they share x)")
+	}
 	if tr != nil && lc.adamantTrigger() != nil && (lc.out.Kicker == nil || !lc.out.Kicker.X) {
 		tr.XBound = true
 		return nil
@@ -71,12 +74,18 @@ func (lc *lowerCtx) spentBound() error {
 	self := tr.F != nil && tr.F.Players == 0 && len(tr.F.Clauses) == 1 && tr.F.Clauses[0].Flags&fSelf != 0
 	if tr.Event == "ETB" && !tr.Batch && self {
 		// the trigger header's CheckSVar$ reads it too as the trigger queues
+		if tr.CastHandBound {
+			return fmt.Errorf("Count$CastTotalManaSpent beside a bound cast-from-hand read (they share x)")
+		}
 		tr.SpentBound = true
 		return nil
 	}
 	if tr.Event == "SpellCast" && !tr.OrCopy && self && lc.trigBody {
 		// the card's own cast trigger: the trigger object is the spell, so its
 		// recorded spend is the captured one
+		if tr.CastHandBound {
+			return fmt.Errorf("Count$CastTotalManaSpent beside a bound cast-from-hand read (they share x)")
+		}
 		tr.SpentBound = true
 		return nil
 	}

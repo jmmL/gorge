@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # dirac-evidence.sh <out>: play the evidence corpus in lockstep and write one verdict,
-# coverage and reach file per run under <out>. Exit 0 when every run passes
+# coverage, branches, offers and reach file per run under <out>. Exit 0 when every run passes
 # kfuzz -absolute, then scripts/dirac-first-refusals.py evidence <out> writes the lists.
 #
 #   the corpus  fdn, blb, pauper and hosted-cmdr real decks, one synthetic pool per Standard list and per draft
@@ -105,7 +105,7 @@ for pool in $pools; do
 			# a pod run writes no coverage or branches: kfuzz refuses them with -seats above 2
 			case $pool in
 			pod-*) measured=() ;;
-			*) measured=(-coverage "$run.coverage" -branches "$run.branches") ;;
+			*) measured=(-coverage "$run.coverage" -branches "$run.branches" -offers "$run.offers") ;;
 			esac
 			"$out/kfuzz" "${what[@]}" -first-pair 0 -pairs 1500 -seed 1 -keep-going \
 				-surface "$surface" -mulligans "$m" -shrink 0 -workers "$workers" -absolute \

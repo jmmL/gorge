@@ -218,14 +218,25 @@ func (s *State) stackKwSelfN(k *prep, code int16, c CardID, o Obj, caster uint8)
 // castCameFromExile reports whether the cast of o by caster came from exile:
 // the proposed card is still in exile at an offer; a spell already on the
 // stack reads its entry's provenance (stackEntry.prov, which survives the
-// cast-ring hide); anything else reads the cast ring's origin (noteCast). A
-// cast from anywhere else reads false.
+// cast-ring hide), else the cast ring's origin (noteCast). A card in any
+// other zone is cast from that zone: false.
 func (s *State) castCameFromExile(o Obj, caster uint8) bool {
 	if o == NoObj {
 		return false
 	}
 	if s.objs[o].zone == kop.ZoneExile {
 		return true
+	}
+	if s.objs[o].zone != kop.ZoneStack && !DebugCastRingOrigin {
+		// a card proposed (or being built, before pushBuild moves it) from
+		// any other zone is cast from there: the cast ring holds only its
+		// earlier casts. Eviscerator's Insight cast from exile through Party
+		// Thrasher's permission, then flashed back from the graveyard the same
+		// turn, read that first cast's exile origin, so the convoke grant
+		// ("noncreature spells you cast from exile") looked live, the
+		// autopay credit gate dropped the flashback and gorge offered it
+		// (exp 281 §8a, xengine seed 13 chunk 9 game 2).
+		return false
 	}
 	// a cast-time caller hides the in-flight push from the ring
 	// (hideInflightCast), so the stack entry is the authoritative origin for
@@ -241,6 +252,11 @@ func (s *State) castCameFromExile(o Obj, caster uint8) bool {
 	}
 	return false
 }
+
+// DebugCastRingOrigin reads a card proposed from a zone other than exile or
+// the stack through the cast ring, as before exp 281's fix (mutation testing
+// only: the lockstep must catch it).
+var DebugCastRingOrigin bool
 
 // hideInflightCast removes e's own push from the cast ring while a stack
 // grant's condition is read, so a "first spell each turn" Count$ThisTurnCast

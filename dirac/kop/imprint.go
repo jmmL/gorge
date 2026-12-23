@@ -21,3 +21,15 @@ const MvImprint = 1 << 14
 const ExtClearImprinted ExtOp = 257
 
 func init() { extOpNames[ExtClearImprinted] = "ClearImprinted" }
+
+// ExtEndMayImprinted ends the play permission over each object in the
+// resolution's imprinted set (the source's kept list, seeded as the
+// resolution starts): "you may play it until you exile another card with
+// this" (Unstable Amulet, Furious Rise). gorge imprints the permission's
+// Effect on the source (Effect ImprintOnHost$ True) and the next activation
+// exiles it from the command zone (ChangeZone Defined$ Imprinted Origin$
+// Command); the kernel imprints the exiled card itself and drops its
+// while-exiled record. dirac/cast_mayrolling.go.
+const ExtEndMayImprinted ExtOp = 286
+
+func init() { extOpNames[ExtEndMayImprinted] = "EndMayImprinted" }

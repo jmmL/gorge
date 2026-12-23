@@ -14,7 +14,7 @@ import type { CardView } from '../protocol';
  * one with a fake clock.
  */
 
-export const DWELL = 250;
+export const DWELL = 130;
 
 export interface TimerEnv {
   setTimeout: (fn: () => void, ms: number) => unknown;

@@ -5,6 +5,7 @@ AbReplacement	AbilityKind	5
 AbSpell	AbilityKind	0
 AbStatic	AbilityKind	4
 AbTriggered	AbilityKind	3
+AdamantColorless	untyped int	5
 AdamantLiveRead	untyped int	32
 AddPhaseBeginning	untyped int	4
 AddPhaseCombat	untyped int	0
@@ -319,6 +320,7 @@ CzShuffleEach	untyped int	64
 CzShuffleOwners	untyped int	256
 CzShuffleScope	untyped int	512
 CzUntilLeaves	untyped int	1
+DamageAllMapped	untyped int	64
 DelayBeginCombat	untyped int	6
 DelayDiesThisTurn	untyped int	5
 DelayEndCombat	untyped int	3
@@ -377,6 +379,7 @@ DmgTrackExcess	untyped int	1
 DpDiesYou	untyped int	4
 DpGroup	untyped int	1
 DpMany	untyped int	3
+DpManyIfExiled	untyped int	11
 DpTrack	untyped int	2
 DrawRememberAll	untyped int	2
 DuDugMark	untyped int	256
@@ -565,6 +568,7 @@ ExtDrainMana	ExtOp	40
 ExtDrawUpto	ExtOp	309
 ExtEachDamage	ExtOp	2
 ExtEffEtbCtr	ExtOp	197
+ExtEndMayImprinted	ExtOp	286
 ExtEndure	ExtOp	9
 ExtEnterAttacking	ExtOp	250
 ExtEnterUntapped	ExtOp	228
@@ -770,6 +774,7 @@ MayGuardDraw	untyped int	5
 MayGuardLibraryTop	untyped int	4
 MayGuardMill	untyped int	0
 MayGuardMove	untyped int	2
+MayGuardMoveExw	untyped int	14
 MayGuardMoveRemembered	untyped int	11
 MayGuardPut	untyped int	10
 MayGuardStackSpell	untyped int	9
@@ -1012,6 +1017,7 @@ OvChosenColor	untyped int	1
 OvChosenType	untyped int	3
 OvCwWord	untyped int	4
 OvEnterWith	untyped int	2
+OvSelfClone	untyped int	6
 OvSpellCarry	untyped int	5
 PTBoxOpen	untyped int	15
 PTRelEQ	int16	1

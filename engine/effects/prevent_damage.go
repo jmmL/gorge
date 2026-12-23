@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/adams-shaun/gorge/engine/cards"
@@ -120,6 +121,31 @@ func effPreventDamage(h Host, c *Ctx, sa *cards.SA) {
 	}
 	var recs []recipient
 	var live []state.Target
+	radianceRecipients := func(h Host, c *Ctx, recs []recipient, live []state.Target) ([]recipient, []state.Target) {
+		g := h.Game()
+		sc := c.SpecContext(c.Controller)
+		// the colours are layer-derived (a recolour before resolution
+		// counts): bind the colour tables the share test reads
+		bindSpecLayerTables(h, &sc.Layers, "Creature.sharesColorWith Targeted", false)
+		mine := colorMaskCtx(g.Obj(recs[0].obj), &sc)
+		if mine == 0 {
+			return recs, live
+		}
+		for p := range g.Players {
+			for _, id := range g.Zone(state.ZBattlefield, state.PlayerID(p)) {
+				o := g.Obj(id)
+				if o == nil || slices.ContainsFunc(recs, func(r recipient) bool { return !r.isPlayer && r.obj == id }) {
+					continue
+				}
+				if !MatchesSpecCtx(g, "Creature", id, sc) || colorMaskCtx(o, &sc)&mine == 0 {
+					continue
+				}
+				recs = append(recs, recipient{obj: id})
+				live = append(live, state.Target{Obj: id})
+			}
+		}
+		return recs, live
+	}
 	for _, t := range Defined(h, c, sa) {
 		if t.IsPlayer {
 			p := t.Player
@@ -136,6 +162,14 @@ func effPreventDamage(h Host, c *Ctx, sa *cards.SA) {
 		}
 		recs = append(recs, recipient{obj: t.Obj})
 		live = append(live, t)
+	}
+	// Radiance$ True (CR 702.6 era Radiance; Wojek Apothecary): the shield
+	// also goes on each other creature on the battlefield that shares a
+	// colour with the target as the ability resolves (Forge's
+	// SpellAbilityEffect target expansion). Colours read through the
+	// layer-derived mask, so a recolour after resolution keeps the shields.
+	if strings.EqualFold(strings.TrimSpace(sa.Params["Radiance"]), "True") && len(recs) > 0 && !recs[0].isPlayer {
+		recs, live = radianceRecipients(h, c, recs, live)
 	}
 	// The rider's targets, by scope. c.Targets at this sub's dispatch are
 	// the PARENT SA's chosen targets (resolveAbility binds them to the whole

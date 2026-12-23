@@ -107,7 +107,17 @@ func (e *Engine) applyBeginPhaseReplacement(ev events.Event, m replMatch) (event
 	// next turn begin correctly, and no corpus line names it. Bounding the
 	// emission here also bounds the chain recursion.
 	if ev.Step < state.StepCleanup {
-		e.emit(events.Event{Kind: events.StepChange, Step: skipFirstDrawLanding(e.G, ev.Step+1, e.extraPhaseBoundary)})
+		// The skipped step is left as advance leaves a step (CR 500.8, 614.10):
+		// an extra phase whose range ends at it completes and the walk resumes
+		// where the extra phase says. An extra beginning phase whose draw step
+		// Necrodominance skips resumes after its splice point (the end step after
+		// Shadow of the Second Sun's postcombat main phase), not at the precombat
+		// main phase, which looped the turn back into another postcombat main.
+		next, spliced := e.extraPhaseBoundary(ev.Step)
+		if !spliced {
+			next = skipFirstDrawLanding(e.G, ev.Step+1, e.extraPhaseBoundary)
+		}
+		e.emit(events.Event{Kind: events.StepChange, Step: next})
 	}
 	return ev, true
 }

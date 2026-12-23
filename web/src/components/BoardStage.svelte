@@ -133,10 +133,10 @@
   .hand-row {
     position: relative;
     display: grid;
-    grid-template-columns: 11.5rem minmax(0, 1fr) 11rem;
-    gap: var(--sp-3);
+    grid-template-columns: 10.5rem minmax(0, 1fr) 13.5rem;
+    gap: var(--sp-2);
     height: 100%;
-    padding: 0 var(--sp-3) var(--sp-2);
+    padding: 0 var(--sp-2) var(--sp-2);
     align-items: end;
   }
   .seat-slot,

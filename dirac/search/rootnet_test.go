@@ -16,14 +16,15 @@ import (
 // decisions answered: a declaration's picks count as one, Decision.Ordinal,
 // and again when the open-list world deal came to draw gorge's redeal stream,
 // redeal_order.go), so any change that leaks into the unset path fails here.
+// Pinned per GOARCH (pinnedDigest; exp 245).
 func TestRootEvalUnsetMatchesBase(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		o    Options
-		want uint64
+		want map[string]uint64
 	}{
-		{"plain", rootnetBaseOpts(false), 0x148387b43835880a},
-		{"cached", rootnetBaseOpts(true), 0xeebde03a18e3920f},
+		{"plain", rootnetBaseOpts(false), map[string]uint64{"amd64": 0x148387b43835880a, "arm64": 0xc98a130b7fe98507}},
+		{"cached", rootnetBaseOpts(true), map[string]uint64{"amd64": 0xeebde03a18e3920f, "arm64": 0xe27c4e298e7a8392}},
 	} {
 		h := fnv.New64a()
 		var buf [8]byte
@@ -50,10 +51,7 @@ func TestRootEvalUnsetMatchesBase(t *testing.T) {
 			}
 			put(uint64(uint8(winner)))
 		}
-		got := h.Sum64()
-		if got != tc.want {
-			t.Errorf("%s: digest %016x, want %016x", tc.name, got, tc.want)
-		}
+		pinnedDigest(t, tc.name, h.Sum64(), tc.want)
 	}
 }
 

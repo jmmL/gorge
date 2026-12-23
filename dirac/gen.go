@@ -1415,7 +1415,7 @@ func prepareGen(t *kop.Table, p *prep) *genPrep {
 				if a.Trig.Event == kop.TrigFullyUnlock {
 					p.anyFullyUnlock = true // face_fullyunlock.go
 				}
-				if a.Trig.Flags2&(kop.Tf2CastFromHand|kop.Tf2Convoked) != 0 {
+				if a.Trig.Flags2&(kop.Tf2CastFromHand|kop.Tf2Convoked) != 0 || a.Trig.Flags6&kop.Tf6CastHandBound != 0 {
 					g.anyCastProv = true
 				}
 				if a.Trig.Zone == kop.ZoneGraveyard {
@@ -2056,7 +2056,6 @@ func prepareGen(t *kop.Table, p *prep) *genPrep {
 	prepTokListAdd(t, g)                   // repl_toklistadd.go
 	p.gainsOfPair = gainsOfPairOn(t)       // static_gainsofpair.go; on prep, not genPrep: the pinned fixed-State inventory is unchanged
 	p.tapGrantPair = tapGrantPairOn(t)     // kw_tapgrantpair.go
-	p.copyExceptPair = copyExceptPairOn(t) // repl_copyexceptpair.go
 	p.energyKickPair = energyKickPairOn(t) // cost_energypair.go
 	// after prepLandGrant; on prep, not genPrep: the pinned fixed-State inventory is unchanged
 	p.landGrantPair = landGrantPairOn(t, p, g) // static_landgrantpair.go

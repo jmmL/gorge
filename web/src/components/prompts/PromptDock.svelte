@@ -433,7 +433,7 @@
     z-index: 3;
   }
   .rail .tools,
-  .rail-bottom .tools { top: -3.6rem; }
+  .rail-bottom .tools { top: -1.25rem; }
   /* Beside the art spine there is no banner to hold the tools, so the words
      stop short of them. */
   .floating .src,

@@ -37,6 +37,7 @@
   import { clampMs, nextStop, stopPatch, stopWord, type StoppableStep } from '../lib/playsettings';
   import { stepFullName } from '../lib/phases';
   import { layoutStore } from '../lib/layouts.svelte';
+  import { accessibilityStore } from '../lib/accessibility.svelte';
   import { pointerRelease } from '../lib/pointer';
   import { storageWritable } from '../lib/storage';
   import type {
@@ -102,7 +103,7 @@
     { value: 'never', label: 'Never' },
   ];
   const TRIGGER_OPTIONS: { value: OpponentTriggerRule; label: string }[] = [
-    { value: 'targets-me-if-respondable', label: 'If it targets me or my stuff and I can respond' },
+    { value: 'targets-me-if-respondable', label: 'Targets me/mine if I can respond' },
     { value: 'if-respondable', label: 'If I can respond' },
     { value: 'always', label: 'Always' },
     { value: 'never', label: 'Never' },
@@ -496,7 +497,7 @@ onclick={() => logic.editSettings({ autoOrderAllTriggers: !s.autoOrderAllTrigger
          canned segments post whole pairs through the ordinary editSettings
          path, and the Custom segment reveals two numeric inputs for an
          arbitrary pair — the same write path, on change (not per keystroke). -->
-    <div class="row sel">
+    <div class="row sel pacing-row">
       <span id="pacing-label">Step delay (pause between auto-passes)</span>
       <div class="segments" role="group" aria-labelledby="pacing-label" data-pacing-picker>
         {#each PACING_OPTIONS as p (p.id)}
@@ -607,6 +608,23 @@ onclick={() => onToggleLog?.()}
       <span>Board layout</span><span class="state">{layoutStore.label}</span>
     </button>
     <p class="legend">Arrangement, card sizes, stacking and the rail are layout profiles: they save in this browser and can be exported to a file.</p>
+  </section>
+  <section class="sec" data-accessibility-section>
+    <h3>Accessibility</h3>
+    <button
+      type="button"
+      role="switch"
+      class="row"
+      class:on={accessibilityStore.showPlayChips}
+      aria-checked={accessibilityStore.showPlayChips}
+      data-toggle="show-play-chips"
+      use:pointerRelease
+      onclick={() => accessibilityStore.togglePlayChips()}
+    >
+      <span>Show CAST / PLAY chips on hand cards</span>
+      <span class="state" aria-hidden="true">{accessibilityStore.showPlayChips ? 'On' : 'Off'}</span>
+    </button>
+    <p class="legend">Drag a playable card onto the battlefield (or click it) to cast or play it. Turn this on to show explicit CAST and PLAY buttons on hand cards.</p>
   </section>
   <section class="sec"><h3>Connection</h3><ProtocolSetting /></section>
 
@@ -747,6 +765,11 @@ onclick={() => logic.removeRemembered(logic.remembered.entries[i]?.key ?? '')}
   }
   /* The Custom pair of numeric inputs sits under the
      pacing segments row. */
+  .pacing-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-1);
+  }
   .pacing-inputs {
     gap: var(--sp-2);
   }

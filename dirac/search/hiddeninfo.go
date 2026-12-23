@@ -94,12 +94,21 @@ func (sr *Searcher) hidRedeal(s *dirac.State) {
 	a := splitmix(sr.seed ^ 0x7265646561c0ffee ^ splitmix(sr.hidN+11))
 	r := dirac.NewRand(a, splitmix(a^0x9e3779b97f4a7c15))
 	p := sr.seat
+	// exp 193: the cards of the seat that the opponent has seen keep their places
+	nk := 0
+	if sr.Opts.KeepSeen && s.NumSeats() == 2 {
+		nk = s.SeenHidden(p, 1-p, sr.knownO[:], sr.knownC[:])
+	}
 	if revealedToOpponent(s, p) {
 		s.RedealOwnLibrary(p, &r)
-		return
+	} else {
+		n := s.HiddenCards(p, sr.pool[:])
+		s.DealHidden(p, &r, sr.pool[:n])
 	}
-	n := s.HiddenCards(p, sr.pool[:])
-	s.DealHidden(p, &r, sr.pool[:n])
+	if nk > 0 {
+		sr.St.SeenKept += nk
+		sr.St.SeenOverwrite += s.RestoreSeen(p, sr.knownO[:], sr.knownC[:], nk)
+	}
 }
 
 // revealedToOpponent reports whether seat p's hand is revealed to an opponent

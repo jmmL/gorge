@@ -235,6 +235,21 @@ func (s *State) exwEnter(o Obj, from kop.Zone) {
 	if from == kop.ZoneStack {
 		return
 	}
+	s.exwFwdClear(o)
+}
+
+// exwCastFrom runs as a card is cast from a zone other than the battlefield
+// or the stack: the spell is a new object, so a permanent's earlier
+// forward links do not ride it onto the stack and back (gorge apply_zone.go
+// clears ExiledCards with Imprinted there; CR 400.7, 607.2a).
+func (s *State) exwCastFrom(o Obj, z kop.Zone) {
+	if z != kop.ZoneBattlefield && z != kop.ZoneStack && s.osAnyOf(osMExw) {
+		s.exwFwdClear(o)
+	}
+}
+
+// exwFwdClear drops every forward link whose source is o.
+func (s *State) exwFwdClear(o Obj) {
 	r := s.cold.objSets
 	for i := range r {
 		if r[i].kind == 0 {
@@ -301,6 +316,9 @@ func (s *State) exwCard(o Obj) bool {
 	}
 	e := &s.res.e
 	ok := s.exwHas(o, e.obj, e.kind == seTrigger, e.srcVer)
+	if ok && s.exwPicking() {
+		ok = s.exwPicked(o) // zone_exileturnup.go: only the cards answered yes
+	}
 	if st := DebugExwStats; st != nil {
 		st.Reads++
 		if ok {

@@ -577,7 +577,7 @@ func exprText(e ast.Expr) string {
 // literals, Register/activeStatics/dispatch-switch attribution, and the
 // range-over-Params whitelist pattern (see scanRangeWhitelist).
 // scanFuncBody is pass two for one function: writes, the Params-alias
-// pre-pass, then reads/calls~s. Aliases and helper-passed maps are
+// pre-pass, then reads/calls/roots. Aliases and helper-passed maps are
 // classified here so a Params read cannot hide behind a renamed map.
 func (s *scan) scanFuncBody(t *testing.T, fset *token.FileSet, fd *ast.FuncDecl, pkg string) {
 	name := s.funcName(fd)

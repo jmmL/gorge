@@ -111,7 +111,7 @@ describe('plan-less hand cast later affordance', () => {
     // And the hand card renders the CAST shortcut path, never a later row.
     const options = bundle(d, [cast], [CARD]);
     const payment = d.payment_actions![0];
-    const { html } = render(HandFan, { props: { player: HAND, width: BOARD_W, options, paymentActions: [payment] } });
+    const { html } = render(HandFan, { props: { player: HAND, width: BOARD_W, options, paymentActions: [payment], showChips: true } });
     expect(html).toContain('data-payment-card="plan-1"');
     expect(html).not.toContain('menu__item--later');
   });
@@ -182,7 +182,7 @@ describe('off-hand plays: a card castable from a closed pile', () => {
 
   it('gives the card the hand card\'s CAST control and names its zone, with an empty hand too', () => {
     const { html } = render(HandFan, {
-      props: { player: player([]), offHand: [{ card: growth, zone: 'exile' }], paymentActions: [stolen], autoPay: false, width: 1000 },
+      props: { player: player([]), offHand: [{ card: growth, zone: 'exile' }], paymentActions: [stolen], autoPay: false, width: 1000, showChips: true },
     });
     expect(html).toContain(`data-obj="${EXILED}"`);
     expect(html).toContain('data-payment-card="pay-exile"');

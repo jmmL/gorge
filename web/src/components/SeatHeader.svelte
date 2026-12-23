@@ -37,12 +37,32 @@
   } = $props();
 
   const art = $derived(player.commanders?.[0]?.name ?? null);
+  const targetOption = $derived.by(() => {
+    if (!glow.target || !options) return null;
+    const list = options.byPlayer.get(player.seat) ?? [];
+    return list.length === 1 ? list[0] : null;
+  });
   const label = $derived(`${name}${player.lost ? ', out of the game' : ''}${active ? (name === 'You' ? ', your turn' : ', their turn') : ''}${priority ? (name === 'You' ? ', you have priority' : ', has priority') : ''}: ${player.life} life`);
+  function onHeaderClick(e: MouseEvent): void {
+    if (!targetOption || !options) return;
+    e.stopPropagation();
+    options.post(targetOption.index, false, e.ctrlKey);
+  }
+  function onHeaderKeydown(e: KeyboardEvent): void {
+    if (!targetOption || !options) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      options.post(targetOption.index, false, e.ctrlKey);
+    }
+  }
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <header
   class="seat-header"
   class:target={glow.target}
+  class:targetable={targetOption !== null}
   class:attacked={glow.attacked}
   class:active
   class:lost={player.lost}
@@ -50,17 +70,22 @@
   data-seat-anchor={player.seat}
   data-seat-header={player.seat}
   aria-label={label}
+  title={targetOption ? `Target ${name}` : undefined}
+  role={targetOption ? 'button' : undefined}
+  tabindex={targetOption ? 0 : undefined}
+  onclick={onHeaderClick}
+  onkeydown={onHeaderKeydown}
 >
   {#if onFocus}
     <button type="button" class="focus-hit" aria-label={`Focus ${name}'s board`} use:pointerRelease onclick={onFocus}></button>
   {/if}
   <Avatar {name} {colour} {art} size={24} />
   <span class="name" title={name}>{name}</span>
+  <span class="life" data-life data-motion-anchor={`${player.seat}:life`}><TickNumber value={player.life} /><small>life</small></span>
   {#if active}<span class="turn">Turn</span>{/if}
   {#if priority && !active}<span class="prio" title="Has priority" aria-hidden="true"></span>{/if}
   {#if player.lost}<span class="out">Out</span>{/if}
   <SeatCounts {player} who={name} {options} />
-  <span class="life" data-life data-motion-anchor={`${player.seat}:life`}><TickNumber value={player.life} /><small>life</small></span>
 </header>
 
 <style>
@@ -116,12 +141,15 @@
     text-transform: uppercase;
   }
   .life {
-    margin-left: auto;
     flex: none;
+    margin-left: 0.25rem;
     font-family: var(--font-serif);
     font-weight: 700;
-    font-size: var(--t-20);
+    font-size: var(--t-28);
     line-height: 1;
+  }
+  .seat-header.targetable {
+    cursor: pointer;
   }
   .life small {
     margin-left: 0.25em;

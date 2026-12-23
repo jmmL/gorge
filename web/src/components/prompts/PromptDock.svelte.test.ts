@@ -78,8 +78,8 @@ describe('PromptDock', () => {
     const { body } = render(PromptDock, { props: { view: view(mana), logic, seat: 0, placement: 'rail' } });
 
     expect(body).toContain('data-option="0"');
-    expect(body).toMatch(/data-option="0"[^]*?Add [^]*?class="pip p-u[^"]*">U<\/span>/);
-    expect(body).toMatch(/data-option="1"[^]*?Add [^]*?class="pip p-r[^"]*">R<\/span>/);
+    expect(body).toMatch(/data-option="0"[^]*?Add [^]*?class="pip p-u[^"]*" title="U" aria-label="U">[\s\S]*?<svg\b/);
+    expect(body).toMatch(/data-option="1"[^]*?Add [^]*?class="pip p-r[^"]*" title="R" aria-label="R">[\s\S]*?<svg\b/);
     expect(body).toContain('Add any color');
     expect(body).toContain('Sacrifice a creature: Add B');
     expect(body).not.toMatch(/data-option="2"[^]*?mana-symbols/);
@@ -132,7 +132,7 @@ describe('PromptDock', () => {
     expect(body).not.toContain('data-prompt-dock');
   });
 
-  it('summarises blocks with the damage you would take and offers No blocks', () => {
+  it('yields blocker declarations to the action cluster CombatBar', () => {
     const thragtusk = card(30, 'Thragtusk', 1, { power: 5, toughness: 3, attacking: true, attacking_player: 0 });
     const confidant = card(10, 'Dark Confidant', 0, { power: 2, toughness: 1 });
     const blocks: Decision = {
@@ -142,11 +142,7 @@ describe('PromptDock', () => {
     const v = { ...view(blocks), stack: [], players: [player(0, [confidant]), player(1, [thragtusk])] } as View;
     const logic = seatState(blocks);
     const { body } = render(PromptDock, { props: { view: v, logic, seat: 0, placement: 'rail' } });
-    expect(body).toMatch(/data-prompt-title[^>]*>Declare blockers</);
-    expect(body).toContain('Thragtusk 5/3 attacking you');
-    expect(body).toContain("you'd take 5 (20 → 15)");
-    expect(body).toContain('data-no-blocks');
-    expect(body).toContain('Dark Confidant blocks Thragtusk');
+    expect(body).not.toContain('data-prompt-dock');
   });
 });
 

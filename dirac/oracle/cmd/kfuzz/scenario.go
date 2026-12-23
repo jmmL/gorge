@@ -78,6 +78,7 @@ type scenarioRunner struct {
 	lead          string
 	outDir        string
 	covDir, brDir string
+	ofDir         string
 	evDir         string
 }
 
@@ -122,10 +123,12 @@ func runScenarios(path string) int {
 		fmt.Fprintln(os.Stderr, "kfuzz:", err)
 		return 2
 	}
-	files, err := scenarioFiles(path)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "kfuzz:", err)
-		return 1
+	var files []string
+	if !*genOfferScenarios {
+		if files, err = scenarioFiles(path); err != nil {
+			fmt.Fprintln(os.Stderr, "kfuzz:", err)
+			return 1
+		}
 	}
 	cardsDir := scFlag[string]("cards")
 	if cardsDir != "" {
@@ -149,14 +152,17 @@ func runScenarios(path string) int {
 		fmt.Fprintln(os.Stderr, "kfuzz:", err)
 		return 1
 	}
+	if *genOfferScenarios {
+		return writeOfferScenarios(c, set, path)
+	}
 	sr := &scenarioRunner{c: c, set: set, pol: pol, lead: lead,
 		rc: oracle.RunConfig{Config: oracle.Config{PassElision: scFlag[bool]("pass-elision"), GorgeAutopaySurface: surfaceName == "autopay"},
 			MaxDecisions: scFlag[int]("max-decisions")},
 		seed: scFlag[uint64]("seed"), first: scFlag[int]("first-pair"), pairs: scFlag[int]("pairs"), mulligans: scFlag[int]("mulligans"),
-		outDir: scFlag[string]("out"), covDir: scFlag[string]("coverage"), brDir: branchesPath, evDir: scFlag[string]("evidence"),
+		outDir: scFlag[string]("out"), covDir: scFlag[string]("coverage"), brDir: branchesPath, ofDir: offersPath, evDir: scFlag[string]("evidence"),
 		opts: sweepOpts{lead: lead, surface: surfaceName, workers: scFlag[int]("workers"), timeout: scFlag[time.Duration]("game-timeout"),
 			absolute: scFlag[bool]("absolute"), mulligans: scFlag[int]("mulligans"), corpus: c}}
-	for _, d := range []string{sr.outDir, sr.covDir, sr.brDir, sr.evDir} {
+	for _, d := range []string{sr.outDir, sr.covDir, sr.brDir, sr.ofDir, sr.evDir} {
 		if d == "" {
 			continue
 		}
@@ -242,9 +248,9 @@ func (sr *scenarioRunner) run(file string) int {
 		seats = sc.Players
 	}
 	// A pod run has no coverage (-seats above 2 refuses -coverage and -branches).
-	cov, br, ev := sr.covDir, sr.brDir, sr.evDir
+	cov, br, of, ev := sr.covDir, sr.brDir, sr.ofDir, sr.evDir
 	if seats > 2 {
-		cov, br = "", ""
+		cov, br, of = "", "", ""
 	}
 	path := func(dir, kind string) string {
 		if dir == "" {
@@ -252,10 +258,10 @@ func (sr *scenarioRunner) run(file string) int {
 		}
 		return filepath.Join(dir, name+"."+kind)
 	}
-	oldCov, oldEv, oldBr := coveragePath, evidencePath, branchesPath
-	defer func() { coveragePath, evidencePath, branchesPath = oldCov, oldEv, oldBr }()
-	coveragePath, evidencePath, branchesPath = path(cov, "coverage"), path(ev, "evidence"), path(br, "branches")
-	collect := coveragePath != "" || evidencePath != "" || branchesPath != ""
+	oldCov, oldEv, oldBr, oldOf := coveragePath, evidencePath, branchesPath, offersPath
+	defer func() { coveragePath, evidencePath, branchesPath, offersPath = oldCov, oldEv, oldBr, oldOf }()
+	coveragePath, evidencePath, branchesPath, offersPath = path(cov, "coverage"), path(ev, "evidence"), path(br, "branches"), path(of, "offers")
+	collect := coveragePath != "" || evidencePath != "" || branchesPath != "" || offersPath != ""
 	rc := sr.rc
 	if sc != nil {
 		rc.MaxTurns = int32(sc.MaxTurns)

@@ -162,6 +162,9 @@ func (s *State) slotTriggers(k *prep, sl Slot, ev func(a *kop.Ability) bool, f f
 			}
 		}
 		s.pileTriggers(k, sl, ev, f) // CR 702.140d: a pile's under cards, in pile order (kw_mutateunion.go)
+		if s.fxM.has(sl) && s.copyFaceTriggers(k, sl, ev, f) {
+			f = s.skipCopyFace(k, sl, f)
+		}
 	}
 	if k.gen.gainsTrigEv != 0 {
 		// the GainsTrig lenders' triggers, after the printed face walk and
@@ -262,6 +265,9 @@ func (s *State) queueTrig(k *prep, l trigListener, a *kop.Ability, tobj Obj, tpl
 	}
 	if a.Trig.Flags3 != 0 {
 		s.bindTrigConverge(a, tobj) // mana_converge.go
+	}
+	if a.Trig.Flags6&kop.Tf6CastHandBound != 0 {
+		s.bindTrigCastHand(tobj, l.ctrl) // trig_castprovenance.go
 	}
 	if k.gen.anyPanharm && s.npend > n && a.Trig.Flags&kop.TfOncePerTurn == 0 && a.Trig.Flags3&kop.Tf3GameOnce == 0 {
 		// a line limited to once per turn or per game has spent its one trigger
@@ -1221,4 +1227,84 @@ func (s *State) combatEventsGen(k *prep, r *dmgRec, dealt bool) {
 		}
 		s.gainLife(k, s.perms[sl].ctrl, tot)
 	}
+}
+
+// gorge folds an as-enters copy's AddTriggers$ onto the copy face
+// (events foldCopyExcept), so its trigger is listed in the face walk, after
+// the copied card's own triggers and before every granted ability: Copycrook
+// as Phelia under Nyxborn Unicorn lists Phelia's trigger, its connive, then
+// the Unicorn's mentor (exp 179 ev12 std-mh3 pair 777). The kernel holds the
+// trigger in an override record (ovCopyGrant), which the grant walk lists by
+// timestamp among the other grants; copyFaceTriggers lists those triggers
+// here instead and skipCopyFace keeps the walk from listing them again.
+
+// isCopyFaceTrig reports whether ability ab of card c is a trigger with a
+// program, the shape an AddTriggers$ grant takes (copyGrantOnce).
+func isCopyFaceTrig(k *prep, c CardID, ab uint8) bool {
+	a := &k.t.Cards[c].Abilities[ab]
+	return a.Kind == kop.AbTriggered && len(a.Prog) > 0 && !a.GrantedKw
+}
+
+// copyFaceTriggers lists sl's as-enters copy grant triggers matching ev
+// (any record's, ev or not, makes it true: the walk must skip them).
+func (s *State) copyFaceTriggers(k *prep, sl Slot, ev func(a *kop.Ability) bool, f func(l trigListener, a *kop.Ability)) bool {
+	p := &s.perms[sl]
+	any, known := false, false
+	var lts uint16
+	lost := false
+	for i := 0; i < int(s.g.nfx); i++ {
+		r := s.g.fx[i].r
+		if s.g.fx[i].sl != sl || s.g.fx[i].kind != fxOverride || !r.copyGrant() {
+			continue
+		}
+		for _, g := range k.t.Overrides[r.idx-1].Grant {
+			if g == 0 || !isCopyFaceTrig(k, r.src, g-1) {
+				continue
+			}
+			any = true
+			if !known {
+				lts, lost = s.lossAt(k, sl)
+				known = true
+			}
+			if lost && r.ts < lts {
+				continue
+			}
+			a := &k.t.Cards[r.src].Abilities[g-1]
+			if !ev(a) {
+				continue
+			}
+			for n := copyGrantTimes(k, a, r); n > 0; n-- {
+				f(trigListener{obj: p.obj, sl: sl, ctrl: p.ctrl, card: r.src, ab: g - 1, host: s.g.grantSrc}, a)
+			}
+		}
+	}
+	return any
+}
+
+// skipCopyFace wraps f so the grant walk drops the copy-face triggers
+// copyFaceTriggers already listed for sl.
+func (s *State) skipCopyFace(k *prep, sl Slot, f func(l trigListener, a *kop.Ability)) func(l trigListener, a *kop.Ability) {
+	return func(l trigListener, a *kop.Ability) {
+		if l.sl == sl && isCopyFaceTrig(k, l.card, l.ab) && s.copyGrantHolds(k, sl, l.card, l.ab) {
+			return
+		}
+		f(l, a)
+	}
+}
+
+// copyGrantHolds reports whether an as-enters copy grant record on sl grants
+// ability ab of card c.
+func (s *State) copyGrantHolds(k *prep, sl Slot, c CardID, ab uint8) bool {
+	for i := 0; i < int(s.g.nfx); i++ {
+		r := s.g.fx[i].r
+		if s.g.fx[i].sl != sl || s.g.fx[i].kind != fxOverride || !r.copyGrant() || r.src != c {
+			continue
+		}
+		for _, g := range k.t.Overrides[r.idx-1].Grant {
+			if g != 0 && g-1 == ab {
+				return true
+			}
+		}
+	}
+	return false
 }

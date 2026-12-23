@@ -116,9 +116,12 @@ describe('Table.svelte seat gating', () => {
     // overran that luck and ate the toggle's clicks.
     expect(html.indexOf('data-concede-control')).toBeGreaterThan(html.indexOf('<aside'));
     expect(html.indexOf('data-concede-control')).toBeLessThan(html.indexOf('</aside>'));
-    // Concede has one page-level control and is not duplicated as a flyout
-    // option label beside Pass.
-    expect(html.match(/>Concede</g)).toHaveLength(1);
+    // Concede lives once in the rail and once in the action cluster (since the
+    // rail is hidden by default), and is not duplicated as a flyout option
+    // label beside Pass.
+    expect(html.match(/data-concede-control/g)).toHaveLength(1);
+    expect(html.match(/data-cluster-concede\b/g)).toHaveLength(1);
+    expect(html.match(/>Concede</g)).toHaveLength(2);
     // The transcript renders the line, AND Ari's own name in Ari's
     // own seat colour — a strictly stronger check than the line's raw text
     // alone, which the colour-coding change now splits across markup.

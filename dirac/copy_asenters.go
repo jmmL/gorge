@@ -215,6 +215,10 @@ func (s *State) becomeCopyEnter(k *prep, sl Slot, in *kop.Instr) {
 	if in.B.K == kop.VConst && in.B.N&kop.BecomeCopyEmbalm != 0 && !embalmedToken {
 		exc = 0 // Embalm$: the op's riders are the embalm token's only (a hard-cast carrier is a plain copy)
 	}
+	if exc != 0 && !blank && selfCloneEntryCard(&k.t.Cards[c]) {
+		s.capFull(StallCopyExceptRebase) // repl_copyexceptpair.go
+		return
+	}
 	s.copyExcAdd(k, sl, src, exc)
 	s.copyGrantsAdd(k, sl, src)
 	if in.A.K == kop.VConst && in.A.N > 0 {

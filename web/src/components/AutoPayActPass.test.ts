@@ -72,7 +72,7 @@ describe('a planned cast arms pass-after-acting from every UI entry point', () =
 
   it.each(SURFACES)('%s: a Ctrl-held click posts the plan but holds priority — the next window is the player\'s', async (surface) => {
     const page = await open(surface);
-    await (await planButton(page, surface)).click({ modifiers: ['Control'] });
+    await (await planButton(page, surface)).click({ modifiers: ['ControlOrMeta'] });
     await expect.poll(() => posts(page)).toHaveLength(1);
     expect((await posts(page))[0]).toMatchObject(plannedPost);
 

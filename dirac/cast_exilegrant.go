@@ -274,6 +274,14 @@ func (s *State) copyCastUnpayable(k *prep, c CardID, p uint8, o Obj, og restrOri
 // runs the gates; the paid copy casts keep their own
 // (copyCastAbortsBeforeWindow, copyCastXTargetAbort).
 func (s *State) playTargetGateAborts(k *prep, t *kop.TargetSpec, e *stackEntry) bool {
+	if e.kind == seSpell && e.flags&sfFree != 0 && s.freeOwes(k) {
+		// a cast without paying its mana cost still owes a RaiseCost (CR
+		// 601.2f, 118.9d): gorge's targetAsk prices it with the same pre-menu
+		// gate, so a free cascade cast under Charitable Levy with an empty
+		// pool and no untapped source is reversed before its targets (exp
+		// 179 ev12 std-mh3 pairs 1296, 1366)
+		return s.charmTargetAskDead(k)
+	}
 	if s.g.freeP&freePaid == 0 || s.g.freeP&freeCopy != 0 {
 		return false
 	}

@@ -484,7 +484,7 @@ const anchor = { left: 100, top: 100, right: 190 };
 describe('CardDetail (wire-only)', () => {
   it('renders every wire field with no catalog', () => {
     const { html } = render(CardDetail, {
-      props: { card: card({ damage: 2, counters: { '+1/+1': 2, flying: 3 }, keywords: ['flying', 'vigilance'], tapped: true, summon_sick: true }), anchor },
+      props: { card: card({ damage: 2, counters: { '+1/+1': 2, flying: 3 }, keywords: ['Flying', 'Vigilance'], tapped: true, summon_sick: true }), anchor },
     });
     expect(html).toContain('Squire');
     expect(html).toContain('Creature — Human Soldier');
@@ -493,7 +493,7 @@ describe('CardDetail (wire-only)', () => {
     expect(html).toContain('title="2 +1/+1"'); // counter chip: count + kind
     expect(html).toContain('title="3 flying"');
     expect(html).toContain('+1/+1');
-    expect(html).toContain('vigilance');
+    expect(html).toContain('Vigilance');
     expect(html).toContain('#42');
     expect(html).toContain('seat 1');
     expect(html).toContain('tapped');

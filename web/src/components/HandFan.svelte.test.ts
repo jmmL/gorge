@@ -110,11 +110,12 @@ function bundle(over: Partial<CardOptions> = {}): CardOptions {
 const ballistaHand = player([card(16, 'Walking Ballista')]);
 
 describe('HandFan options affordance', () => {
-  it('one hand-card option is a direct cast icon with the wire label as its accessible name', () => {
-    const { html } = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: bundle(), open0: 16 } });
-    expect(html).toContain('data-single-action');
-    expect(html).toContain('data-action-icon="cast"');
+  it('one hand-card cast option is a direct CAST chip with the wire label as its accessible name when showChips is true', () => {
+    const { html } = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: bundle(), open0: 16, showChips: true } });
+    expect(html).toContain('data-solo-cast="3"');
     expect(html).toContain('aria-label="Cast Walking Ballista"');
+    expect(html).toContain('>CAST</button>');
+    expect(html).not.toContain('data-single-action');
     expect(html).not.toContain('aria-haspopup');
     expect(html).not.toContain('role="menu"');
     expect(html).not.toContain('badge__n');
@@ -171,17 +172,17 @@ describe('HandFan options affordance', () => {
     expect(html).not.toContain('tile-actions');
   });
 
-  it('puts a direct PLAY action on a land card instead of hiding it in ACTIONS', () => {
+  it('puts a direct PLAY action on a land card instead of hiding it in ACTIONS when showChips is true', () => {
     const land = player([card(16, 'Swamp')]);
     const one = bundle();
     one.byObj.set(16, [{ index: 7, kind: 'play_land', label: 'Play Swamp', obj: 16, player: 0 }]);
-    const { html } = render(HandFan, { props: { player: land, width: BOARD_W, options: one } });
+    const { html } = render(HandFan, { props: { player: land, width: BOARD_W, options: one, showChips: true } });
     expect(html).toContain('data-play-land="7"');
     expect(html).toContain('>PLAY</button>');
     expect(html).not.toContain('data-single-action');
   });
 
-  it('a hand land with the land drop spent says so instead of staying a bare face', () => {
+  it('a hand land with the land drop spent dims with a tooltip instead of staying a bare face', () => {
     const swamp = card(16, 'Swamp', 'Basic Land Swamp');
     const spent = { ...player([swamp]), land_drop_spent: true };
     const noOffer = bundle();
@@ -191,8 +192,8 @@ describe('HandFan options affordance', () => {
     const { html } = render(HandFan, { props: { player: spent, width: BOARD_W, options: noOffer } });
     expect(html).toContain('data-obj="16"');
     expect(html).not.toContain('data-play-land');
-    expect(html).toContain('data-land-hint');
-    expect(html).toContain('No land drop left this turn');
+    expect(html).toContain('spent-land');
+    expect(html).toContain('title="No land drop left this turn"');
   });
 
   it('does not explain a spent land drop when the view omits the flag', () => {
@@ -204,7 +205,8 @@ describe('HandFan options affordance', () => {
     expect(noOffer.byObj.has(16)).toBe(false);
     const { html } = render(HandFan, { props: { player: fresh, width: BOARD_W, options: noOffer } });
     expect(html).toContain('data-obj="16"');
-    expect(html).not.toContain('data-land-hint');
+    expect(html).not.toContain('spent-land');
+    expect(html).not.toContain('No land drop left this turn');
   });
 
   it('the PLAY button wins over the spent-drop hint when the server offers the land', () => {
@@ -214,24 +216,35 @@ describe('HandFan options affordance', () => {
     one.byObj.set(16, [{ index: 7, kind: 'play_land', label: 'Play Swamp', obj: 16, player: 0 }]);
     expect(spent.land_drop_spent).toBe(true);
     expect(one.byObj.get(16)?.[0]?.kind).toBe('play_land');
-    const { html } = render(HandFan, { props: { player: spent, width: BOARD_W, options: one } });
+    const { html } = render(HandFan, { props: { player: spent, width: BOARD_W, options: one, showChips: true } });
     expect(html).toContain('data-obj="16"');
     expect(html).toContain('data-play-land="7"');
-    expect(html).not.toContain('data-land-hint');
+    expect(html).not.toContain('spent-land');
+    expect(html).not.toContain('No land drop left this turn');
   });
 
   it('the mark wears the decision tone: initiative for a blocked decision, offered for an open window', () => {
-    const initiative = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: bundle({ tone: 'initiative' }) } });
+    const two = bundle();
+    two.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Cast Walking Ballista', obj: 16, player: 0 },
+      { index: 11, kind: 'ability', label: 'Walking Ballista: remove a counter', obj: 16, player: 0 },
+    ]);
+    const initiative = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: { ...two, tone: 'initiative' } } });
     expect(initiative.html).toContain('data-tone="initiative"');
     expect(initiative.html).toContain('badge--initiative');
 
-    const offered = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: bundle({ tone: 'offered' }) } });
+    const offered = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: { ...two, tone: 'offered' } } });
     expect(offered.html).toContain('data-tone="offered"');
     expect(offered.html).toContain('badge--offered');
   });
 
   it('a picked option is visibly selected on the hand card with its pick order', () => {
-    const { html } = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: bundle({ picked: [3] }) } });
+    const two = bundle();
+    two.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Cast Walking Ballista', obj: 16, player: 0 },
+      { index: 11, kind: 'ability', label: 'Walking Ballista: remove a counter', obj: 16, player: 0 },
+    ]);
+    const { html } = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: { ...two, picked: [3] } } });
     expect(html).toContain('data-selected="1"');
     expect(html).toContain('class="sel data');
   });
@@ -275,10 +288,143 @@ describe('HandFan — Auto Mana shortcut', () => {
       id: 'pay-ballista', cast: { object: 16, face: 0, origin: 'hand' }, base_option_index: 3,
       label: 'Cast Walking Ballista', plans: [{ id: 'plan', version: 1, cost: { generic: 0, mana: [0, 0, 0, 0, 0, 0] }, activations: [], pool_spend: [0, 0, 0, 0, 0, 0], pool_after: [0, 0, 0, 0, 0, 0] }],
     };
-    const { html } = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: two, paymentActions: [payment as never] } });
+    const { html } = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: two, paymentActions: [payment as never], showChips: true } });
     expect(html).toContain('data-payment-card="pay-ballista"');
     expect(html).toContain('Walking Ballista: remove a counter');
     expect(html).not.toContain('2 actions for Walking Ballista');
     expect(html).not.toContain('Cast Walking Ballista</button>');
+  });
+
+  const plan = { id: 'plan', version: 1, cost: { generic: 0, mana: [0, 0, 0, 0, 0, 0] }, activations: [], pool_spend: [0, 0, 0, 0, 0, 0], pool_after: [0, 0, 0, 0, 0, 0] };
+
+  it('a castable modal DFC keeps its land back face as a PLAY chip beside CAST (Boggart Trawler)', () => {
+    const trawler = player([card(16, 'Boggart Trawler', 'Creature Goblin')]);
+    const opts = bundle();
+    opts.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Boggart Trawler', obj: 16, player: 0 },
+      { index: 4, kind: 'play_land', label: 'Play Boggart Bog', obj: 16, player: 0, mode: 'modal_land' },
+    ]);
+    const payment = { id: 'pay-trawler', cast: { object: 16, face: 0, origin: 'hand' }, base_option_index: 3, label: 'Boggart Trawler', plans: [plan] };
+    const { html } = render(HandFan, { props: { player: trawler, width: BOARD_W, options: opts, paymentActions: [payment as never] } });
+    expect(html).toContain('data-payment-card="pay-trawler"');
+    expect(html).toContain('data-play-land="4"');
+    expect(html).toContain('title="Play Boggart Bog"');
+    expect(html).not.toContain('aria-haspopup');
+    expect(html).not.toContain('data-single-action');
+  });
+
+  it('an alternative-cost cast gets its own ALT COST chip beside CAST (Flare of Malice)', () => {
+    const flare = player([card(16, 'Flare of Malice')]);
+    const opts = bundle();
+    opts.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Flare of Malice', obj: 16, player: 0 },
+      { index: 5, kind: 'cast', label: 'Flare of Malice (alternative cost)', obj: 16, player: 0, alt_cost_index: 1 },
+    ]);
+    const payment = { id: 'pay-flare', cast: { object: 16, face: 0, origin: 'hand' }, base_option_index: 3, label: 'Flare of Malice', plans: [plan] };
+    const { html } = render(HandFan, { props: { player: flare, width: BOARD_W, options: opts, paymentActions: [payment as never] } });
+    expect(html).toContain('data-payment-card="pay-flare"');
+    expect(html).toContain('data-cast-variant="alt_cost"');
+    expect(html).toContain('>ALT COST</button>');
+    expect(html).not.toContain('data-single-action');
+  });
+
+  it('an alternative-cost cast alone (the mana unaffordable) is an ALT COST chip, not a bare CAST', () => {
+    const flare = player([card(16, 'Flare of Malice')]);
+    const opts = bundle();
+    opts.byObj.set(16, [{ index: 5, kind: 'cast', label: 'Flare of Malice (alternative cost)', obj: 16, player: 0, alt_cost_index: 1 }]);
+    const { html } = render(HandFan, { props: { player: flare, width: BOARD_W, options: opts } });
+    expect(html).toContain('data-solo-cast="5"');
+    expect(html).toContain('>ALT COST</button>');
+  });
+});
+
+describe('HandFan — play chip visibility & drag-to-battlefield defaults', () => {
+  const plan = { id: 'plan', version: 1, cost: { generic: 0, mana: [0, 0, 0, 0, 0, 0] }, activations: [], pool_spend: [0, 0, 0, 0, 0, 0], pool_after: [0, 0, 0, 0, 0, 0] };
+
+  it('hides plain CAST and PLAY chips by default while keeping card faces direct-play', () => {
+    const opts = bundle();
+    const castRes = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: opts } });
+    expect(castRes.html).not.toContain('data-solo-cast');
+    expect(castRes.html).not.toContain('>CAST</button>');
+    expect(castRes.html).toContain('direct-play');
+
+    const land = player([card(16, 'Swamp', 'Basic Land Swamp')]);
+    const landOpts = bundle();
+    landOpts.byObj.set(16, [{ index: 7, kind: 'play_land', label: 'Play Swamp', obj: 16, player: 0 }]);
+    const landRes = render(HandFan, { props: { player: land, width: BOARD_W, options: landOpts } });
+    expect(landRes.html).not.toContain('data-play-land');
+    expect(landRes.html).not.toContain('>PLAY</button>');
+    expect(landRes.html).toContain('direct-play');
+  });
+
+  it('renders explicit CAST and PLAY chips when showChips={true}', () => {
+    const castRes = render(HandFan, { props: { player: ballistaHand, width: BOARD_W, options: bundle(), showChips: true } });
+    expect(castRes.html).toContain('data-solo-cast="3"');
+    expect(castRes.html).toContain('>CAST</button>');
+
+    const land = player([card(16, 'Swamp', 'Basic Land Swamp')]);
+    const landOpts = bundle();
+    landOpts.byObj.set(16, [{ index: 7, kind: 'play_land', label: 'Play Swamp', obj: 16, player: 0 }]);
+    const landRes = render(HandFan, { props: { player: land, width: BOARD_W, options: landOpts, showChips: true } });
+    expect(landRes.html).toContain('data-play-land="7"');
+    expect(landRes.html).toContain('>PLAY</button>');
+  });
+
+  it('keeps multi-variant cast chips (kicked, MDFC landChip) visible even when showChips is false', () => {
+    const kickedCard = player([card(16, 'Burst Lightning', 'Instant')]);
+    const kickedOpts = bundle();
+    kickedOpts.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Burst Lightning', obj: 16, player: 0 },
+      { index: 5, kind: 'cast', label: 'Burst Lightning (kicked)', obj: 16, player: 0, mode: 'kicked' },
+    ]);
+    const payment = { id: 'pay-burst', cast: { object: 16, face: 0, origin: 'hand' }, base_option_index: 3, label: 'Burst Lightning', plans: [plan] };
+    const kickedRes = render(HandFan, { props: { player: kickedCard, width: BOARD_W, options: kickedOpts, paymentActions: [payment as never], showChips: false } });
+    expect(kickedRes.html).toContain('data-payment-card="pay-burst"');
+    expect(kickedRes.html).toContain('data-cast-variant="kicked"');
+    expect(kickedRes.html).toContain('>KICKED</button>');
+
+    const trawler = player([card(16, 'Boggart Trawler', 'Creature Goblin')]);
+    const trawlerOpts = bundle();
+    trawlerOpts.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Boggart Trawler', obj: 16, player: 0 },
+      { index: 4, kind: 'play_land', label: 'Play Boggart Bog', obj: 16, player: 0, mode: 'modal_land' },
+    ]);
+    const trawlerPay = { id: 'pay-trawler', cast: { object: 16, face: 0, origin: 'hand' }, base_option_index: 3, label: 'Boggart Trawler', plans: [plan] };
+    const trawlerRes = render(HandFan, { props: { player: trawler, width: BOARD_W, options: trawlerOpts, paymentActions: [trawlerPay as never], showChips: false } });
+    expect(trawlerRes.html).toContain('data-payment-card="pay-trawler"');
+    expect(trawlerRes.html).toContain('data-play-land="4"');
+  });
+
+  it('a card with only a Cycling ability renders clear CYCLE button text instead of a cryptic glyph', () => {
+    const jolted = player([card(16, 'Jolted Awake', 'Sorcery')]);
+    const opts = bundle();
+    opts.byObj.set(16, [{ index: 9, kind: 'ability', label: 'Jolted Awake: Cycling 2', obj: 16, player: 0 }]);
+    const { html } = render(HandFan, { props: { player: jolted, width: BOARD_W, options: opts } });
+    expect(html).toContain('data-single-action');
+    expect(html).toContain('action-word');
+    expect(html).toContain('>CYCLE</span>');
+  });
+
+  it('a card with both a Cast payment and a Cycling ability opens the choice menu with both options when open0 is set', () => {
+    const jolted = player([card(16, 'Jolted Awake', 'Sorcery')]);
+    const opts = bundle();
+    opts.byObj.set(16, [
+      { index: 3, kind: 'cast', label: 'Cast Jolted Awake', obj: 16, player: 0 },
+      { index: 9, kind: 'ability', label: 'Jolted Awake: Cycling 2', obj: 16, player: 0 },
+    ]);
+    const payment = { id: 'pay-jolted', cast: { object: 16, face: 0, origin: 'hand' }, base_option_index: 3, label: 'Cast Jolted Awake', plans: [plan] };
+    const { html } = render(HandFan, {
+      props: {
+        player: jolted,
+        width: BOARD_W,
+        options: opts,
+        paymentActions: [payment as never],
+        onCastPayment: vi.fn(),
+        open0: 16,
+      },
+    });
+    expect(html).toContain('data-hand-choice-menu');
+    expect(html).toContain('Cast Jolted Awake');
+    expect(html).toContain('Jolted Awake: Cycling 2');
   });
 });

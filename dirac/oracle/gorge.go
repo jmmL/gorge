@@ -138,6 +138,10 @@ type GorgeSide struct {
 	// payment window or colour ask) with the option index it chose; a
 	// test-only observation (vs_test.go), like the lockstep Check hook.
 	OnInternal func(d *decision.Decision, idx int)
+	// PreStep, when set, runs before every pending decision Step reads (the
+	// scenario bridge applies its stand-ins there, scenbridge.go). It may
+	// change the engine; Step then re-reads the pending decision.
+	PreStep func(g *GorgeSide)
 
 	id        identity
 	fr        *frame
@@ -157,6 +161,9 @@ type GorgeSide struct {
 	// ArmCoverage (coverage.go); nil until armed.
 	manaUses  []manaUse
 	manaArmed bool
+	// offers counts offered and chosen options (offers.go); nil unless
+	// WithCoverage armed it. Never copied into a probe clone.
+	offers *offerCounter
 	// payPips are the hybrid/Phyrexian pip faces the payer announced for the
 	// cast/activation in flight, by colour (W U B R G C). A payment window a
 	// plan fell back to carries no ManaPayment, so the owed colour of an
@@ -392,6 +399,9 @@ func (g *GorgeSide) Step() CDecision {
 			}
 			return CDecision{Kind: DNone}
 		}
+		if g.PreStep != nil {
+			g.PreStep(g)
+		}
 		d := g.E.Pending()
 		if d == nil {
 			g.fail(fmt.Errorf("oracle: no pending decision in a live game"))
@@ -414,6 +424,9 @@ func (g *GorgeSide) Step() CDecision {
 			// The kernel's single-option elision: a decision (or pick) with
 			// one option is answered in place, never posed.
 			g.Stats.Elided++
+			if g.offers != nil {
+				g.offers.observeOffers(g)
+			}
 			g.Apply(fr.cur.Options[0])
 			if g.err != nil {
 				return CDecision{Kind: DNone}
@@ -1241,10 +1254,21 @@ func (g *GorgeSide) priorityVocabulary(fr *frame) {
 				a = Pack(ActCastFace, ref(pa.Obj), RefNone, fc)
 			} else if pa.Mode == "impended" {
 				a = g.impendedCastAction(pa.Obj, ref) // kw_impending.go
+			} else if sel := kickedAltSelector(pa.Mode); sel != 0 {
+				// CR 702.33b: the two-alternative Kicker's per-alternative
+				// cast the planner now prices from the sources
+				// (potentialModeBaseCostKickedAlt), its own action kind as the
+				// offered option above (kw_kickalt.go)
+				a = Pack(ActCastKickedAlt, ref(pa.Obj), RefNone, sel)
 			} else if repeatedCastMode(pa.Mode) {
 				// CR 702.43/702.56a/702.157a: the kernel's repeated-payment cast is its kicked cast plus the count ask, canonical "kicked"
 				mc, _ := castModeCode("kicked")
 				a = Pack(ActCast, ref(pa.Obj), RefNone, mc)
+			} else if pa.Mode == "emerged" {
+				// CR 702.119a: the emerge cast the planner now prices from
+				// the sources (potentialModeBaseCostEmerged), castModeOther
+				// as the offered option above (kw_emerge.go)
+				a = Pack(ActCast, ref(pa.Obj), RefNone, castModeOther)
 			} else if pa.Mode == "suspend" {
 				a = Pack(ActCast, ref(pa.Obj), RefNone, castModeOther) // kw_suspend.go
 			} else if pa.Mode == "mutated" {
@@ -1313,7 +1337,8 @@ func (g *GorgeSide) priorityVocabulary(fr *frame) {
 			// Offered only when that completes on a clone: after some
 			// scripts the planner refuses the floating pool ("unsupported
 			// pool") and the play would be stranded half paid.
-			pe := prioEntry{a: a, kind: prScript, script: pp.Script}
+			pe := prioEntry{a: a, kind: prScript, script: pp.Script,
+				play: payexec.Play{Kind: pa.Kind, Obj: pa.Obj, Ability: pa.Ability, Mode: pa.Mode, Keyword: kw}}
 			if !g.scriptCompletes(pe) {
 				g.Stats.note(&g.Stats.Unpriced, pa.Kind+"/script_dead_end")
 				g.Stats.note(&g.Stats.UnpricedPlays, "script dead end: "+pa.Label)
@@ -1940,6 +1965,9 @@ func (g *GorgeSide) Apply(a Canon) {
 	if fr == nil || g.err != nil {
 		g.fail(fmt.Errorf("oracle: Apply(%v) with no posed decision", a))
 		return
+	}
+	if g.offers != nil {
+		g.offers.observeChoice(g, a)
 	}
 	at := -2
 	for i := range fr.cur.Options {

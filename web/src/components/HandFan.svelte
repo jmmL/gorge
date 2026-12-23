@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CardView, PaymentAction, PlayerView } from '../protocol';
+  import type { CardView, Option, PaymentAction, PlayerView } from '../protocol';
   import { visibleHand } from '../lib/board';
   import { handFanLayout, PLAY_CARD_WIDTH, type HandFanSpec } from '../lib/handfan';
   import type { CardOptions, OffHandPlay } from '../lib/cardoptions';
@@ -9,6 +9,8 @@
   import { HoverCard, type AnchorRect } from '../lib/carddetail.svelte';
   import { pointerRelease } from '../lib/pointer';
   import { botPick } from '../lib/botpick.svelte';
+  import { autoPayPreview } from '../lib/autopaypreview.svelte';
+  import { accessibilityStore } from '../lib/accessibility.svelte';
 
   /**
    * HandFan is the SEATED PLAYER'S OWN hand, drawn as real card faces along
@@ -95,7 +97,11 @@
     visible = 0.5,
     /** whether a face rises to full height on hover (the profile's hand.raise); keyboard focus always raises. */
     raise = true,
-  }: { cardWidth?: number; visible?: number; raise?: boolean; player: PlayerView; width?: number; options?: CardOptions | null; offHand?: OffHandPlay[]; open0?: number | null; paymentActions?: PaymentAction[]; autoPay?: boolean; onCastPayment?: ((action: PaymentAction, holdPriority: boolean) => void) | null } = $props();
+    /** explicit override for the accessibility CAST/PLAY chip toggle (defaults to accessibilityStore.showPlayChips). */
+    showChips = undefined,
+  }: { cardWidth?: number; visible?: number; raise?: boolean; showChips?: boolean; player: PlayerView; width?: number; options?: CardOptions | null; offHand?: OffHandPlay[]; open0?: number | null; paymentActions?: PaymentAction[]; autoPay?: boolean; onCastPayment?: ((action: PaymentAction, holdPriority: boolean) => void) | null } = $props();
+
+  const chipsVisible = $derived(showChips ?? accessibilityStore.showPlayChips);
 
   const hand = $derived([...(visibleHand(player) ?? []), ...offHand.map((play) => play.card)]);
   const zoneOf = $derived(new Map(offHand.map((play) => [play.card.id, play.zone])));
@@ -147,6 +153,29 @@
   // wire drives it and nothing outside reads it.
   // svelte-ignore state_referenced_locally
   let openCard = $state<number | null>(open0);
+  // A cast the hand card's chips show apart from the plain CAST: a cast
+  // through a mode word (kicked, flashback, ...) or an alternative cost.
+  function isCastVariant(o: Option): boolean {
+    return o.kind === 'cast' && (!!o.mode || (o.alt_cost_index ?? 0) > 0);
+  }
+  function variantWord(o: Option): string {
+    return o.mode || 'alt_cost';
+  }
+  function variantChip(o: Option): string {
+    return o.mode ? o.mode.toUpperCase() : 'ALT COST';
+  }
+  function handAbilityChip(o: Option): string | null {
+    if (o.kind !== 'ability' && o.kind !== 'activate') return null;
+    if (/\bcycling\b/i.test(o.label)) return 'CYCLE';
+    if (/\bchannel\b/i.test(o.label)) return 'CHANNEL';
+    if (/\bninjutsu\b/i.test(o.label)) return 'NINJUTSU';
+    if (/\bforetell\b/i.test(o.label)) return 'FORETELL';
+    if (/\btransmute\b/i.test(o.label)) return 'TRANSMUTE';
+    return null;
+  }
+  function hasSecondLandPlay(list: readonly Option[]): boolean {
+    return list.filter((o) => o.kind === 'play_land').length > 1;
+  }
   function toggleCard(id: number) {
     openCard = openCard === id ? null : id;
   }
@@ -154,9 +183,99 @@
     return openCard === id;
   }
   function closeMenuOnEscape(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || openCard === null) return;
+    if (event.key !== 'Escape') return;
+    if (drag !== null) {
+      event.preventDefault();
+      cancelDrag();
+      return;
+    }
+    if (openCard === null) return;
     event.preventDefault();
     openCard = null;
+  }
+
+  // Drag-onto-battlefield to cast/play a directPlay hand card: lifting a card
+  // above the hand track (or >= 72px upward) arms the drop and releasing plays
+  // or casts it; releasing back inside the hand or pressing Escape cancels.
+  interface DragState {
+    cardId: number;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    dx: number;
+    dy: number;
+    active: boolean;
+    overBoard: boolean;
+    verb: 'cast' | 'play' | 'cycle' | 'choose';
+    run: (holdPriority: boolean) => void;
+    payment?: PaymentAction;
+  }
+  const DRAG_THRESHOLD_PX = 8;
+  const DRAG_UP_FALLBACK_PX = 72;
+  let drag = $state<DragState | null>(null);
+  let suppressClickUntil = 0;
+
+  function startDrag(
+    event: PointerEvent,
+    cardId: number,
+    verb: 'cast' | 'play' | 'cycle' | 'choose',
+    run: (holdPriority: boolean) => void,
+    payment?: PaymentAction,
+  ): void {
+    if (event.button !== 0 || !event.isPrimary) return;
+    // Prevent native browser image/text drag-and-drop from hijacking card drags
+    // when the user grabs the artwork <img> or rules text.
+    event.preventDefault();
+    drag = {
+      cardId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dx: 0,
+      dy: 0,
+      active: false,
+      overBoard: false,
+      verb,
+      run,
+      payment,
+    };
+  }
+
+  function onDragMove(event: PointerEvent): void {
+    if (drag === null || event.pointerId !== drag.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      hover.close();
+      if (drag.payment?.plans?.[0]?.activations?.length) {
+        autoPayPreview.set(drag.payment.plans[0].activations.map((a) => a.source));
+      }
+    }
+    const trackTop = container?.getBoundingClientRect().top ?? 0;
+    const overBoard = (trackTop > 0 && event.clientY < trackTop - 12) || dy <= -DRAG_UP_FALLBACK_PX;
+    drag = { ...drag, dx, dy, active: true, overBoard };
+  }
+
+  function onDragUp(event: PointerEvent): void {
+    if (drag === null || event.pointerId !== drag.pointerId) return;
+    const current = drag;
+    drag = null;
+    if (!current.active) return;
+    suppressClickUntil = Date.now() + 250;
+    autoPayPreview.clear();
+    if (current.overBoard) {
+      current.run(event.ctrlKey || event.metaKey);
+    }
+  }
+
+  function cancelDrag(): void {
+    if (drag === null) return;
+    if (drag.active) {
+      suppressClickUntil = Date.now() + 250;
+      autoPayPreview.clear();
+    }
+    drag = null;
   }
 
   // TIE THE PANEL TO THE OBJECT, NOT TO A POINTER EVENT: if the hovered card
@@ -172,25 +291,36 @@
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right };
   }
-  function armFor(c: CardView, el: HTMLElement) {
+  function armFor(c: CardView, el: HTMLElement, payment?: PaymentAction) {
     hovered = c;
+    if (payment?.plans?.[0]?.activations?.length) {
+      autoPayPreview.set(payment.plans[0].activations.map((a) => a.source));
+    }
     hover.arm(c.id, () => {
       anchor = rectOf(el);
     });
   }
-  function openFor(c: CardView, el: HTMLElement) {
+  function openFor(c: CardView, el: HTMLElement, payment?: PaymentAction) {
     hovered = c;
+    if (payment?.plans?.[0]?.activations?.length) {
+      autoPayPreview.set(payment.plans[0].activations.map((a) => a.source));
+    }
     hover.open(c.id, () => {
       anchor = rectOf(el);
     });
   }
+  function clearHover() {
+    autoPayPreview.clear();
+    hover.close();
+  }
+  $effect(() => () => autoPayPreview.clear());
 </script>
 
 <!-- The menu may be open while focus is on a card face or the document body,
      so Escape belongs at window scope. The capture-phase table hotkey guard
      sees the still-open role=menu first; this bubble handler then closes only
      the hand picker, leaving an End Turn/hard-skip run intact. -->
-<svelte:window onkeydown={closeMenuOnEscape} />
+<svelte:window onkeydown={closeMenuOnEscape} onpointermove={onDragMove} onpointerup={onDragUp} onpointercancel={cancelDrag} />
 
 {#if hand.length > 0}
   <!-- The track spans the board and is the measured element; the fan row is
@@ -209,14 +339,25 @@
       {@const opt = options ? tileOptions(options, c.id) : null}
       {@const payment = paymentActions.find((action) => action.cast.object === c.id)}
       {@const landPlay = opt?.list.find((action) => action.kind === 'play_land')}
+      <!-- An option the hand card's chips carry (the lone land play, every
+           cast variant) is taken out of the badge's count and menu. A cast
+           variant is a cast with a mode (kicked, flashback, ...) or through an
+           alternative cost (alt_cost_index, mode "": Flare of Malice's
+           sacrifice), which must be told apart from the plain CAST: it went
+           unseen as a second cast glyph or a bare CAST chip (arena, 21 Dec
+           2026). -->
       <!-- Auto Mana already supplies CAST for its matching base cast. Keep
            unrelated offers visible, but remove that exact legacy duplicate. -->
-      {@const legacyActions = opt?.list.filter((action) => action.index !== payment?.base_option_index && !(payment && action.kind === 'cast' && action.mode)) ?? []}
+      {@const legacyActions = opt?.list.filter((action) => action.index !== payment?.base_option_index && !(payment && isCastVariant(action)) && !(payment && action === landPlay && !hasSecondLandPlay(opt.list))) ?? []}
       <!-- A card with a CAST shortcut may also be offered other ways to cast it
            (kicked, flashback, ...: the option's mode). Each gets its own worded
            chip under CAST, so the choice is as visible as the plain cast instead
            of a lone glyph whose meaning shows only on hover. -->
-      {@const castVariants = payment && opt ? opt.list.filter((action) => action.kind === 'cast' && action.mode && action.index !== payment.base_option_index) : []}
+      {@const castVariants = payment && opt ? opt.list.filter((action) => isCastVariant(action) && action.index !== payment.base_option_index) : []}
+      <!-- With a CAST chip up, a lone land play (a modal DFC's land back face:
+           Boggart Trawler's Boggart Bog) gets its PLAY chip under the cast
+           variants; it was hidden behind CAST (arena, 21 Dec 2026). -->
+      {@const landChip = payment && landPlay && !hasSecondLandPlay(opt?.list ?? []) ? landPlay : null}
       <!-- The float-gated abilities a hand card would gain once mana floats
            (laterByObj): a plan-less cast is one of them, so a hand card with
            no live option and no payment action still gets a badge whose menu
@@ -231,28 +372,125 @@
            planned one, instead of a glyph; the cost choice follows as a prompt. -->
       {@const soloCast = !payment && late.length === 0 && legacyActions.length === 1 && legacyActions[0].kind === 'cast' ? legacyActions[0] : null}
       {@const actionCount = soloCast ? 0 : legacyActions.length + late.length}
-      {@const showAffordance = !!opt && actionCount > 0 && !(actionCount === 1 && landPlay)}
+      {@const showAffordance = !!opt && actionCount > 0 && !(actionCount === 1 && late.length === 0 && legacyActions[0] === landPlay)}
+      <!-- A lone land with no drop left this turn is dimmed with a tooltip
+           instead of a wide text banner that spills across neighbouring cards. -->
+      {@const spentLand = c.types.includes('Land') && !!options && !payment && !landPlay && player.land_drop_spent === true}
+      <!-- A card with BOTH Cast and another hand play (e.g. Jolted Awake's
+           Cast + Cycling, Burst Lightning's Kicker, or an MDFC's land back
+           face) opens a clear Arena-style choice popover on click or drag so
+           the player can never accidentally cycle when trying to cast. -->
+      {@const hasMultiPlay = (!!payment && !!onCastPayment && (castVariants.length > 0 || !!landChip || legacyActions.length > 0)) || (!payment && legacyActions.length > 1 && legacyActions.some((a) => a.kind === 'cast' || a.kind === 'play_land'))}
+      <!-- One-click or drag-to-battlefield cast/play when the card has a single unambiguous default action. -->
+      {@const directPlay = !hasMultiPlay && ((!!payment && castVariants.length === 0 && !landChip && !!onCastPayment) || (!!soloCast && !!opt) || (!!landPlay && !payment && !!opt))}
+      {@const soloHandAbility = !payment && !soloCast && !landPlay && late.length === 0 && legacyActions.length === 1 ? handAbilityChip(legacyActions[0]) : null}
+      {@const canDrag = directPlay || hasMultiPlay || (soloHandAbility === 'CYCLE' && !!opt)}
+      {@const hasVariants = (payment && (castVariants.length > 0 || !!landChip)) || (!!soloCast && isCastVariant(soloCast))}
+      {@const isDragging = drag !== null && drag.active && drag.cardId === c.id}
+      {@const dragVerb = hasMultiPlay ? 'choose' : soloHandAbility === 'CYCLE' ? 'cycle' : landPlay && !payment ? 'play' : 'cast'}
       <!-- The paired bot's pick names this card: what it would cast or play. -->
       {@const advised = opt || payment ? botPick.obj(c.id) : null}
-      <div class="card" class:marked={!!opt} data-obj={c.id} style:left="{i * layout.step}px">
+      <div
+        class="card"
+        class:marked={!!opt}
+        class:direct-play={directPlay}
+        class:can-drag={canDrag}
+        class:dragging={isDragging}
+        class:drop-ready={isDragging && drag?.overBoard}
+        data-obj={c.id}
+        data-dragging={isDragging ? (drag?.overBoard ? 'ready' : 'active') : undefined}
+        style:left="{i * layout.step}px"
+        style:transform={isDragging ? `translate(${drag!.dx}px, ${drag!.dy}px) scale(1.04)` : undefined}
+      >
         <div
           class="face"
-          data-tone={opt?.tone ?? ''}
+          class:spent-land={spentLand}
+          data-tone={opt?.tone ?? (canDrag ? 'offered' : '')}
           data-bot-pick={advised !== null || undefined}
           data-options={opt ? opt.list.length : undefined}
           data-selected={opt && opt.pickedOrder.length > 0 ? opt.pickedOrder.join(',') : undefined}
+          title={spentLand ? 'No land drop left this turn' : hasMultiPlay ? `Click or drag to choose how to play ${c.name}` : soloHandAbility === 'CYCLE' ? `${legacyActions[0].label} (cannot cast right now)` : directPlay ? (landPlay && !payment ? `${landPlay.label} (drag to battlefield or click)` : payment ? (autoPay ? `Drag to battlefield or click to cast ${c.name} with suggested mana` : `Drag to battlefield or click to cast ${c.name}`) : `${soloCast?.label} (drag to battlefield or click)`) : undefined}
           tabindex="0"
           role="button"
           use:pointerRelease
-          onpointerenter={(e) => armFor(c, e.currentTarget)}
-          onpointerleave={() => hover.close()}
-          onfocus={(e) => openFor(c, e.currentTarget)}
-          onblur={() => hover.close()}
-          onkeydown={(e) => hover.keydown(e)}
+          ondragstart={(e) => e.preventDefault()}
+          onpointerdown={(e) => {
+            if (!canDrag) return;
+            const run = (hold: boolean) => {
+              if (hasMultiPlay) openCard = c.id;
+              else if (soloHandAbility === 'CYCLE' && opt) opt.post(legacyActions[0].index, false, hold);
+              else if (payment && onCastPayment) onCastPayment(payment, hold);
+              else if (soloCast && opt) opt.post(soloCast.index, false, hold);
+              else if (landPlay && !payment && opt) opt.post(landPlay.index, false, hold);
+            };
+            startDrag(e, c.id, dragVerb, run, payment);
+          }}
+          onpointerenter={(e) => { if (!drag?.active) armFor(c, e.currentTarget, payment); }}
+          onpointerleave={() => { if (!drag?.active) clearHover(); }}
+          onfocus={(e) => openFor(c, e.currentTarget, payment)}
+          onblur={clearHover}
+          onkeydown={(e) => {
+            hover.keydown(e);
+            if ((e.key === 'Enter' || e.key === ' ') && (directPlay || hasMultiPlay) && !e.defaultPrevented) {
+              e.preventDefault();
+              if (hasMultiPlay) toggleCard(c.id);
+              else if (payment && castVariants.length === 0 && !landChip && onCastPayment) onCastPayment(payment, e.ctrlKey || e.metaKey);
+              else if (soloCast && opt) opt.post(soloCast.index, false, e.ctrlKey || e.metaKey);
+              else if (landPlay && !payment && opt) opt.post(landPlay.index, false, e.ctrlKey || e.metaKey);
+            }
+          }}
+          onclick={(e) => {
+            if (Date.now() < suppressClickUntil) return;
+            if (hasMultiPlay) {
+              toggleCard(c.id);
+              return;
+            }
+            if (!directPlay) return;
+            if (payment && castVariants.length === 0 && !landChip && onCastPayment) onCastPayment(payment, e.ctrlKey || e.metaKey);
+            else if (soloCast && opt) opt.post(soloCast.index, false, e.ctrlKey || e.metaKey);
+            else if (landPlay && !payment && opt) opt.post(landPlay.index, false, e.ctrlKey || e.metaKey);
+          }}
           aria-describedby={hover.show && hovered?.id === c.id ? `card-detail-${c.id}` : undefined}
         >
           <CardImage card={c} />
         </div>
+        {#if isDragging}
+          <span class="drag-pill" class:ready={drag?.overBoard} data-drag-hint aria-live="polite">
+            {drag?.overBoard ? `Release to ${drag.verb}` : 'Drag to battlefield'}
+          </span>
+        {/if}
+        {#if hasMultiPlay && openForCard(c.id)}
+          <ul class="menu menu--choice" role="menu" data-hand-choice-menu aria-label="Choose how to play {c.name}">
+            {#if payment && onCastPayment}
+              <li role="none">
+                <button class="menu__item menu__item--primary" type="button" role="menuitem" use:pointerRelease onclick={(event) => { openCard = null; onCastPayment(payment, event.ctrlKey || event.metaKey); }}>
+                  Cast {c.name}
+                </button>
+              </li>
+            {/if}
+            {#each castVariants as v (v.index)}
+              <li role="none">
+                <button class="menu__item" type="button" role="menuitem" use:pointerRelease onclick={(event) => { openCard = null; opt?.post(v.index, false, event.ctrlKey || event.metaKey); }}>
+                  {v.label}
+                </button>
+              </li>
+            {/each}
+            {#if landChip}
+              <li role="none">
+                <button class="menu__item" type="button" role="menuitem" use:pointerRelease onclick={(event) => { openCard = null; opt?.post(landChip.index, false, event.ctrlKey || event.metaKey); }}>
+                  {landChip.label}
+                </button>
+              </li>
+            {/if}
+            {#each legacyActions as o (o.index)}
+              <li role="none">
+                <button class="menu__item" type="button" role="menuitem" use:pointerRelease onclick={(event) => { openCard = null; opt?.post(o.index, false, event.ctrlKey || event.metaKey); }}>
+                  {o.label}
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
         {#if showAffordance}
           <!-- The options affordance sits OUTSIDE the role="button" face so a
                real button is never nested inside one; it anchors near the
@@ -264,8 +502,10 @@
             {#if legacyActions.length === 1 && late.length === 0}
               {@const action = legacyActions[0]}
               {@const icon = singleActionIcon(action)}
+              {@const abilityWord = handAbilityChip(action)}
               <button
                 class="action-icon badge--{opt.tone}"
+                class:action-word={abilityWord !== null}
                 class:selected={opt.pickedOrder.length > 0}
                 type="button"
                 data-single-action
@@ -273,9 +513,13 @@
                 data-action-icon={icon}
                 aria-label={actionAccessibleLabel(action)}
                 title={actionAccessibleLabel(action)}
-                onclick={(event) => opt.post(action.index, false, event.ctrlKey)}
+                onclick={(event) => opt.post(action.index, false, event.ctrlKey || event.metaKey)}
               >
-                <span aria-hidden="true">{ACTION_GLYPHS[icon]}</span>
+                {#if abilityWord}
+                  <span aria-hidden="true">{abilityWord}</span>
+                {:else}
+                  <span aria-hidden="true">{ACTION_GLYPHS[icon]}</span>
+                {/if}
               </button>
             {:else}
               <button
@@ -301,11 +545,11 @@
             {#if opt.pickedOrder.length > 0}
               <span class="sel data" aria-label="picked {opt.pickedOrder.join(', ')}">{opt.pickedOrder.join(',')}</span>
             {/if}
-            {#if openForCard(c.id) && (actionCount > 1 || late.length > 0)}
+            {#if !hasMultiPlay && openForCard(c.id) && (actionCount > 1 || late.length > 0)}
               <ul class="menu" role="menu" aria-label="Options for {c.name}">
                 {#each legacyActions as o (o.index)}
                   <li role="none">
-                    <button class="menu__item" type="button" role="menuitem" use:pointerRelease onclick={(event) => opt.post(o.index, false, event.ctrlKey)}>
+                    <button class="menu__item" type="button" role="menuitem" use:pointerRelease onclick={(event) => opt.post(o.index, false, event.ctrlKey || event.metaKey)}>
                       {o.label}
                     </button>
                   </li>
@@ -324,9 +568,6 @@
         {#if zoneOf.has(c.id)}
           <span class="zone-tag data" data-offhand-zone={zoneOf.get(c.id)}>{zoneOf.get(c.id)}</span>
         {/if}
-        {#if c.types.includes('Land') && options && !payment && !landPlay && player.land_drop_spent === true}
-          <span class="land-hint data" data-land-hint>No land drop left this turn</span>
-        {/if}
         <!-- Gate on the object ID, never object identity: every live view
              refresh hands this keyed each a FRESH CardView for the same id,
              so `hovered === c` flipped false and unmounted the open panel
@@ -336,15 +577,20 @@
         {#if hover.show && hovered?.id === c.id && anchor}
           <CardDetail card={c} anchor={anchor} />
         {/if}
-        {#if payment}
-          <button class="payment-shortcut" type="button" data-payment-card={payment.id} use:pointerRelease aria-label={autoPay ? `Cast ${c.name} with suggested mana` : `Cast ${c.name}, then choose mana`} title={autoPay ? 'Cast with suggested mana' : 'Cast, then choose the mana to pay with'} onclick={(event) => onCastPayment?.(payment, event.ctrlKey)}>CAST</button>
-          {#each castVariants as v, j (v.index)}
-            <button class="payment-shortcut cast-variant" type="button" data-cast-variant={v.mode} style:top="calc(1px + {j + 1} * 1.5rem)" use:pointerRelease aria-label={v.label} title={v.label} onclick={(event) => opt?.post(v.index, false, event.ctrlKey)}>{v.mode?.toUpperCase()}</button>
-          {/each}
-        {:else if soloCast && opt}
-          <button class="payment-shortcut" type="button" data-solo-cast={soloCast.index} use:pointerRelease aria-label={soloCast.label} title={soloCast.label} onclick={(event) => opt.post(soloCast.index, false, event.ctrlKey)}>{soloCast.mode ? soloCast.mode.toUpperCase() : 'CAST'}</button>
-        {:else if landPlay && opt}
-          <button class="payment-shortcut" type="button" data-play-land={landPlay.index} use:pointerRelease aria-label={landPlay.label} title={landPlay.label} onclick={(event) => opt.post(landPlay.index, false, event.ctrlKey)}>PLAY</button>
+        {#if chipsVisible || hasVariants}
+          {#if payment}
+            <button class="payment-shortcut" type="button" data-payment-card={payment.id} use:pointerRelease aria-label={autoPay ? `Cast ${c.name} with suggested mana` : `Cast ${c.name}, then choose mana`} title={autoPay ? 'Cast with suggested mana' : 'Cast, then choose the mana to pay with'} onclick={(event) => onCastPayment?.(payment, event.ctrlKey || event.metaKey)}>CAST</button>
+            {#each castVariants as v, j (v.index)}
+              <button class="payment-shortcut cast-variant" type="button" data-cast-variant={variantWord(v)} style:top="calc(1.55rem + {j + 1} * 1.5rem)" use:pointerRelease aria-label={v.label} title={v.label} onclick={(event) => opt?.post(v.index, false, event.ctrlKey || event.metaKey)}>{variantChip(v)}</button>
+            {/each}
+            {#if landChip}
+              <button class="payment-shortcut cast-variant" type="button" data-play-land={landChip.index} style:top="calc(1.55rem + {castVariants.length + 1} * 1.5rem)" use:pointerRelease aria-label={landChip.label} title={landChip.label} onclick={(event) => opt?.post(landChip.index, false, event.ctrlKey || event.metaKey)}>PLAY</button>
+            {/if}
+          {:else if soloCast && opt}
+            <button class="payment-shortcut" type="button" data-solo-cast={soloCast.index} use:pointerRelease aria-label={soloCast.label} title={soloCast.label} onclick={(event) => opt.post(soloCast.index, false, event.ctrlKey || event.metaKey)}>{isCastVariant(soloCast) ? variantChip(soloCast) : 'CAST'}</button>
+          {:else if landPlay && opt}
+            <button class="payment-shortcut" type="button" data-play-land={landPlay.index} use:pointerRelease aria-label={landPlay.label} title={landPlay.label} onclick={(event) => opt.post(landPlay.index, false, event.ctrlKey || event.metaKey)}>PLAY</button>
+          {/if}
         {/if}
       </div>
     {/each}
@@ -452,6 +698,49 @@
      click on those controls does not set :focus-visible, but the pointer arm
      `.card:hover` already holds the card up then. The outline stays on the
      face for the same reason as before (below). */
+  .card.direct-play .face,
+  .card.can-drag .face {
+    cursor: grab;
+    user-select: none;
+    -webkit-user-drag: none;
+    touch-action: none;
+  }
+  .card.dragging {
+    z-index: 40;
+    transition: none;
+    pointer-events: none;
+  }
+  .card.dragging .face {
+    cursor: grabbing;
+    filter: brightness(1.06);
+    box-shadow: 0 14px 32px rgb(0 0 0 / 0.65), 0 0 0 2px var(--offered);
+    border-radius: var(--radius-card);
+  }
+  .card.drop-ready .face {
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.72), 0 0 0 2.5px var(--gilt, #d4ad62), 0 0 18px color-mix(in srgb, var(--gilt, #d4ad62) 55%, transparent);
+  }
+  .drag-pill {
+    position: absolute;
+    top: -1.75rem;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--instrument);
+    border: 1px solid var(--edge-inst);
+    color: var(--ink-dim);
+    font-family: var(--font-ui);
+    font-size: var(--t-11);
+    font-weight: 600;
+    box-shadow: 0 3px 10px rgb(0 0 0 / 0.55);
+    pointer-events: none;
+  }
+  .drag-pill.ready {
+    background: var(--gilt, #d4ad62);
+    border-color: var(--gilt, #d4ad62);
+    color: var(--felt-sunk);
+  }
   .card:hover,
   .card:has(:focus-visible) {
     transform: translateY(calc(var(--peek, 0.5) * -100%));
@@ -478,12 +767,20 @@
      --offered. This is a ring around the face, the same grammar the board
      tiles use. */
   .face[data-tone='initiative'] {
-    box-shadow: 0 0 0 2px var(--initiative);
+    box-shadow:
+      0 0 0 2px var(--initiative),
+      0 0 12px 1px color-mix(in srgb, var(--initiative) 72%, transparent),
+      0 0 22px 2px color-mix(in srgb, var(--initiative) 34%, transparent);
     border-radius: var(--radius-card);
+    filter: brightness(1.02);
   }
   .face[data-tone='offered'] {
-    box-shadow: 0 0 0 2px var(--offered);
+    box-shadow:
+      0 0 0 2px var(--offered),
+      0 0 12px 1px color-mix(in srgb, var(--offered) 70%, transparent),
+      0 0 22px 2px color-mix(in srgb, var(--offered) 32%, transparent);
     border-radius: var(--radius-card);
+    filter: brightness(1.02);
   }
   .face[data-tone=''] {
     box-shadow: none;
@@ -507,7 +804,7 @@
        card's measured height from its 63:88 shape. */
     line-height: 0;
     scroll-margin-bottom: calc(var(--card-w) * -50 / 63);
-    filter: brightness(0.92);
+    filter: brightness(0.88);
     transition: filter 0.12s ease-out;
   }
   .face[data-selected] {
@@ -553,15 +850,24 @@
      affordance centre still sits over the neighbour's face (asserted in
      HandFan.geometry.test.ts). The last card has no next face to clear, so it
      keeps the corner anchor. */
-  .handfan.overlap .tile-actions,
-  .handfan.overlap .payment-shortcut {
+  .handfan.overlap .tile-actions {
     right: auto;
     left: calc(100% - var(--overlap) + 4px);
   }
-  .handfan.overlap .card:last-child .tile-actions,
-  .handfan.overlap .card:last-child .payment-shortcut {
+  /* In an overlapping fan, anchor CAST/PLAY on the card's own exposed left
+     strip (below the title/mana bar) so it stays visually attached to its own
+     card and never covers the neighbour's artwork or exposed left edge. */
+  .handfan.overlap .payment-shortcut {
+    right: auto;
+    left: 4px;
+  }
+  .handfan.overlap .card:last-child .tile-actions {
     left: auto;
     right: 1px;
+  }
+  .handfan.overlap .card:last-child .payment-shortcut {
+    left: auto;
+    right: 4px;
   }
   .badge,
   .action-icon {
@@ -602,6 +908,13 @@
     padding: 0;
     font-size: calc(var(--t-14) * 1.25);
     line-height: 1;
+  }
+  .action-icon.action-word {
+    width: auto;
+    padding: 0 0.4rem;
+    font-size: var(--t-10);
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
   .sel {
     display: inline-flex;
@@ -644,26 +957,16 @@
     font-weight: 700;
     pointer-events: none;
   }
-  /* The one explanation a hand land gets when the drop is spent: a neutral
-     chip beside the face, never an action and never a tone. */
-  .land-hint {
-    position: absolute;
-    top: 1.5rem;
-    left: 1px;
-    z-index: 21;
-    padding: 0 0.25rem;
-    border-radius: 3px;
-    background: var(--instrument-raised);
-    color: var(--ink-dim);
-    font-size: var(--t-10);
-    font-weight: 700;
-    white-space: nowrap;
-    pointer-events: none;
+  /* A land when the drop is spent is quietly dimmed (full explanation in title). */
+  .face.spent-land {
+    filter: brightness(0.62) saturate(0.75);
   }
   .payment-shortcut {
     position: absolute;
-    top: 1px;
-    right: 1px;
+    /* Sit just below the card's title/mana bar so CAST/PLAY never covers the
+       card name or mana pips on either overlapped or unoverlapped hands. */
+    top: 1.55rem;
+    right: 4px;
     z-index: 21;
     min-width: 2.6rem;
     height: 1.375rem;
@@ -724,6 +1027,18 @@
      once mana floats — the plan-less cast included. Dashed/dimmed and never
      clickable; its label says to tap other mana first. Mirrors OptionPicker's
      .menu__item--later so the hand surface reads the same as a board tile. */
+  .menu--choice {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(100% + 6px);
+    min-width: 11.5rem;
+    border-color: var(--gilt, #d4ad62);
+  }
+  .menu__item--primary {
+    font-weight: 700;
+    color: var(--gilt, #d4ad62);
+  }
   .menu__item--later {
     color: var(--ink-dim);
     cursor: not-allowed;

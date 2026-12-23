@@ -33,7 +33,7 @@ func (lc *lowerCtx) moveFaceDown(ps *params, dest int) (ok bool, err error) {
 		return false, refuse("ExileFaceDown$ %q to %s", ps.peek("ExileFaceDown"), zoneLabel[dest])
 	case ps.peek("WithMayLook") != "", ps.peek("Foretold") != "", ps.peek("DefinedExiler") != "", ps.peek("FaceDown") != "":
 		return false, refuse("ExileFaceDown$ beside a look, a foretell or an exiler")
-	case ps.peek("RememberChanged") != "True":
+	case ps.peek("RememberChanged") != "True" && !lc.fdImplicitRem:
 		return false, refuse("ExileFaceDown$ without RememberChanged$")
 	case len(lc.ab.Prog) != 0:
 		return false, refuse("ExileFaceDown$ on a move after another instruction")
@@ -47,6 +47,10 @@ func (lc *lowerCtx) moveFaceDown(ps *params, dest int) (ok bool, err error) {
 func (lc *lowerCtx) faceDownAfter(fd bool) {
 	if fd {
 		lc.emit(lInstr{Op: "ExileFaceDown", Note: "the moved cards are exiled face down"})
+	}
+	if lc.fdImplicitRem {
+		lc.fdImplicitRem = false
+		lc.emit(lInstr{Op: "ClearRemembered", Note: "the implicit remember of the face-down search (lower_avacyn.go)"})
 	}
 }
 

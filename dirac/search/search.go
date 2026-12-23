@@ -33,6 +33,7 @@ type Stats struct {
 	NoOps                           int // edges pruned as no-ops (an answer that undid itself)
 	MarkedDealt                     int // cards Belief.Marked flags dealt into worlds
 	DealOverflow                    int // closed-list deals with more candidate cards than hidden slots (exp 134)
+	SeenKept, SeenOverwrite         int // exp 193: known hidden cards a world deal kept in place; of them, kept by overwriting (the deal lacked the card)
 	// PriorFallbacks counts points whose network ranking
 	// Options.PriorRankMaxOptions skipped (azmcts counts its other
 	// fallbacks here too; dirac has none).
@@ -242,6 +243,8 @@ type Searcher struct {
 	byRank   []dirac.CardID
 	rankTab  *dirac.Table
 	seenC    [2 * dirac.MaxDeck]dirac.CardID
+	knownO   [2 * dirac.MaxDeck]dirac.Obj    // exp 193: objects the seat knows, kept through a deal
+	knownC   [2 * dirac.MaxDeck]dirac.CardID // and their cards
 	cache    nodeCache
 	cacheOn  bool
 	// hint is the node the next successfully built point belongs to, or -1
@@ -798,30 +801,47 @@ func (sr *Searcher) redeal(s *dirac.State, a, b uint64) {
 		if s.FeatLost(p) {
 			continue
 		}
+		// exp 193: the cards of p the seat has seen keep their places (none seen: the deal is unchanged)
+		nk := 0
+		if sr.Opts.KeepSeen {
+			nk = s.SeenHidden(p, sr.seat, sr.knownO[:], sr.knownC[:])
+		}
+		sr.redealSeat(s, p, &r)
+		if nk > 0 {
+			sr.St.SeenKept += nk
+			sr.St.SeenOverwrite += s.RestoreSeen(p, sr.knownO[:], sr.knownC[:], nk)
+		}
+	}
+	s.ReseedChance(b, b^0x9e3779b97f4a7c15)
+}
+
+// redealSeat deals seat p's hidden cards in world s (redeal's per-seat step).
+func (sr *Searcher) redealSeat(s *dirac.State, p uint8, r *dirac.Rand) {
+	{
 		if sr.Opts.Clairvoyant {
 			// the opponent's real hand stays and its real library is
 			// re-shuffled
-			s.RedealOwnLibrary(p, &r)
-			continue
+			s.RedealOwnLibrary(p, r)
+			return
 		}
 		// a hand revealed to the searching seat (its choice from it is
 		// pending) is kept; only the library is dealt
 		revealed := s.HandRevealed(p, sr.seat)
 		if p == sr.seat || (revealed && sr.bel == nil && !sr.closedList()) {
-			sr.dealLibrary(s, p, &r)
-			continue
+			sr.dealLibrary(s, p, r)
+			return
 		}
 		n := s.HandSize(p) + s.LibrarySize(p)
 		if revealed {
 			n = s.LibrarySize(p)
 		}
 		if sr.bel != nil {
-			sr.beliefRedeal(s, p, sr.seat, &r, n, revealed) // beliefnet.go
-			continue
+			sr.beliefRedeal(s, p, sr.seat, r, n, revealed) // beliefnet.go
+			return
 		}
 		if !sr.closedList() {
-			sr.dealOpen(s, p, &r)
-			continue
+			sr.dealOpen(s, p, r)
+			return
 		}
 		pool := sr.pool[:n]
 		ns := s.SeenCards(p, sr.seat, sr.seenC[:])
@@ -835,18 +855,17 @@ func (sr *Searcher) redeal(s *dirac.State, a, b uint64) {
 		for _, c := range seen {
 			mask |= CardColours(s.Table(), c)
 		}
-		if _, over := sr.Belief.deal(&r, seen, mask, n, pool, sr.Opts.UnbiasedDeal); over {
+		if _, over := sr.Belief.deal(r, seen, mask, n, pool, sr.Opts.UnbiasedDeal); over {
 			sr.St.DealOverflow++
 		}
 		sr.St.MarkedDealt += sr.Belief.marked(pool)
 		if revealed {
 			r.ShuffleCards(pool)
 			s.DealLibrary(p, pool)
-			continue
+			return
 		}
-		s.DealHidden(p, &r, pool)
+		s.DealHidden(p, r, pool)
 	}
-	s.ReseedChance(b, b^0x9e3779b97f4a7c15)
 }
 
 // closedList reports whether opponents' cards are drawn from the closed-list

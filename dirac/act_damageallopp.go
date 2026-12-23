@@ -139,3 +139,68 @@ const dmgSeqSeat0 = 0x80
 // the damaged opponent too (TestFourSeatOtherOpponentsLockstep must then
 // diverge).
 var DebugOtherOppsAll bool
+
+// damageAllMapped is OpDamageAll inside a damage map (kop.DamageAllMapped):
+// the sweep's recipients join the map in gorge's sweep order (each seat's
+// battlefield in entry order, seat 0 first, then the players) and
+// OpResolveDamageMap deals them with the map's other entries as one damage
+// batch (gorge effDamageAll under DamageMap$ records into the map; Chandra's
+// Fury: a noncreature-source DamageDealtOnce line such as Tamanoa's fires once
+// with the total). The recipient rules are OpDamageAll's: bit 1 each player
+// from the controller, bits 2/4/8/16 as damageAllOpp.
+//
+//go:noinline
+func (s *State) damageAllMapped(k *prep, in *kop.Instr, ctrl uint8, n int) {
+	if n <= 0 {
+		return
+	}
+	b := in.B.N
+	src := s.objRef(k, kop.RefSelf)
+	tseat := uint8(255)
+	if b&24 != 0 {
+		tseat = s.playerRef(k, in.Obj)
+	}
+	var hit slotMask
+	for m := s.occ; m.any(); m = m.rest() {
+		sl := m.first()
+		if b&16 != 0 && (tseat == 255 || !s.ctrlM[tseat].has(sl)) {
+			continue
+		}
+		if (b&4 != 0 || s.isCreature(k, sl)) && s.matchPerm(k, in.F, sl, ctrl, src) {
+			hit = hit.with(sl)
+		}
+	}
+	add := func(code TCode) {
+		if s.g.ndmg >= maxDmgMap {
+			s.capFull(StallDmgMap)
+			return
+		}
+		s.g.dmg[s.g.ndmg] = struct {
+			code TCode
+			amt  uint8
+		}{code, uint8(min(n, 255))}
+		s.g.ndmg++
+	}
+	var ord [MaxPerm]Slot
+	hi := 0
+	for p := uint8(0); p < s.nSeats(); p++ {
+		hi = s.battlefieldOrder(p, hit.and(s.ctrlM[p]), ord[:], hi)
+	}
+	for _, sl := range ord[:hi] {
+		add(TCode(s.perms[sl].obj))
+	}
+	switch {
+	case b&1 != 0: // seat-ok: an instruction flag bit
+		q := s.aliveFrom(ctrl)
+		for i := uint8(0); i < q.n; i++ {
+			add(PlayerCode(q.s[i]))
+		}
+	case b&2 != 0:
+		q := s.oppsFrom(ctrl)
+		for i := uint8(0); i < q.n; i++ {
+			add(PlayerCode(q.s[i]))
+		}
+	case b&8 != 0 && tseat != 255:
+		add(PlayerCode(tseat))
+	}
+}

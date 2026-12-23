@@ -651,6 +651,9 @@ func (s *State) askOptionsUnread(k *prep, d *Decision) bool {
 func (s *State) applyAskUnread(k *prep, a Action) bool {
 	switch s.res.ask {
 	case raGenMayAsk:
+		if s.exwPicking() && s.exwPickAnswer(k, a) { // zone_exileturnup.go
+			return true
+		}
 		skip := uint8(0)
 		if a.Mode() == 0 && !s.topLibForceMove(k) {
 			skip = uint8(s.value(k, s.prog(k)[s.res.pc].A))

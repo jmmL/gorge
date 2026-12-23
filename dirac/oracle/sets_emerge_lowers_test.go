@@ -15,10 +15,10 @@ import (
 // lockstep with gorge's emerge.go: the offer under the plain cast's timing,
 // the sacrifice ask before the targets and the generic-only reduction.
 //
-// gorge prices an emerge cast only on the floating pool under the oracle's
-// surfaces (its planner has no "emerged" arm), so each deck floats mana with
-// Channel the Suns (and the listed Dark Ritual) while it holds an Emerge card and
-// controls a creature. Precondition: gorge's games take the emerge cast of
+// Each deck floats mana with Channel the Suns (and the listed Dark Ritual)
+// while it holds an Emerge card and controls a creature, so the emerge casts
+// are paid from a floating pool as well as from lands (gorge's planner prices
+// the "emerged" cast since exp 281; TestSetsEmergeLandsLower). Precondition: gorge's games take the emerge cast of
 // the named cards (counted by the probe).
 func TestSetsEmergeLowers(t *testing.T) {
 	t.Parallel()
@@ -133,5 +133,42 @@ var setsEmergeDecks = [2][]cardset.Entry{
 		{Name: "Channel the Suns", Count: 4}, {Name: "Llanowar Elves", Count: 3}, {Name: "Ambush Viper", Count: 3},
 		{Name: "Craw Wurm", Count: 3}, {Name: "Spined Wurm", Count: 3},
 		{Name: "Forest", Count: 7}, {Name: "Island", Count: 7},
+	},
+}
+
+// TestSetsEmergeLandsLower: MH3's Twisted Riddlekeeper emerges from untapped
+// lands, no ritual floating the mana. gorge's potential planner prices the
+// "emerged" cast since exp 281 (potentialModeBaseCostEmerged), so the
+// lowered witness taps the lands and the kernel offers the cast from its
+// sources (kw_emerge.go offerEmerge). Before, the cast existed under the
+// oracle's surfaces only when the floating pool paid it: §8a's xengine sweep
+// and phase 2's offer counters never saw it on a lands-only board.
+// Precondition: gorge's games take the emerge cast.
+func TestSetsEmergeLandsLower(t *testing.T) {
+	t.Parallel()
+	st := &setsOfferingStats{n: map[string]int{}}
+	pol := func(seed uint64) Policy { return setsEmergeProbe(castFirstPolicy(seed), st) }
+	if div := lockstepRunPolicy(t, "setsemergemh3", setsEmergeMH3Decks, 200, true, nil, nil, pol); div != 0 {
+		return // each divergence is already a test error
+	}
+	t.Logf("emerge casts taken: %v", st.n)
+	if st.n["Twisted Riddlekeeper"] < 5 {
+		t.Errorf("Twisted Riddlekeeper: %d emerge casts from lands, want at least 5", st.n["Twisted Riddlekeeper"])
+	}
+}
+
+// setsEmergeMH3Decks: Twisted Riddlekeeper ({5}{C}{U} emerge) beside Wastes
+// for its {C}, Islands, and creatures of mana value 0 to 6 to sacrifice; no
+// ritual, so every emerge is paid from the lands.
+var setsEmergeMH3Decks = [2][]cardset.Entry{
+	{
+		{Name: "Twisted Riddlekeeper", Count: 6}, {Name: "Hill Giant", Count: 4}, {Name: "Craw Wurm", Count: 3},
+		{Name: "Grizzly Bears", Count: 4}, {Name: "Ornithopter", Count: 2}, {Name: "Llanowar Elves", Count: 3},
+		{Name: "Wastes", Count: 6}, {Name: "Island", Count: 8}, {Name: "Forest", Count: 4},
+	},
+	{
+		{Name: "Twisted Riddlekeeper", Count: 6}, {Name: "Spined Wurm", Count: 4}, {Name: "Hill Giant", Count: 4},
+		{Name: "Grizzly Bears", Count: 4}, {Name: "Llanowar Elves", Count: 2},
+		{Name: "Wastes", Count: 6}, {Name: "Island", Count: 8}, {Name: "Forest", Count: 6},
 	},
 }

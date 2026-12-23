@@ -904,6 +904,10 @@ func (s *State) condEval(k *prep, id kop.CondID, ctx evalCtx) bool {
 		// one-way latch is granted by the scan hooks (kw_storied.go).
 		r = s.hasStory(ctx.ctrl)
 	case kop.CondRefMatches:
+		if c.Zone == kop.ZoneBattlefield {
+			r = cmp(c.Op, s.countRefMatchesBF(k, c.Ref, c.F, ctx), s.evalV(k, c.A, ctx)) // value_refzone.go
+			break
+		}
 		r = cmp(c.Op, s.countRefMatches(k, c.Ref, c.F, ctx), s.evalV(k, c.A, ctx))
 	case kop.CondPromised:
 		r = s.promisedCtx(ctx)

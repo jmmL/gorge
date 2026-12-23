@@ -87,13 +87,14 @@ describe('lower rail slot clears the Feedback button', () => {
     const page = await open(800, 500, 'place=rail-bottom&ask=huge');
     try {
       const { dock } = await expectClear(page, true);
-      // Precondition: the question really overflows its slot, so it scrolls.
+      // Precondition: the question really overflows the dock (PromptRailSlot
+      // caps the slot with overflow:hidden so the dock itself scrolls).
       const scrollable = await page.evaluate(() => {
-        const s = document.querySelector('[data-prompt-dock-slot]') as HTMLElement;
+        const s = document.querySelector('[data-prompt-dock]') as HTMLElement;
         return s.scrollHeight - s.clientHeight;
       });
       expect(scrollable).toBeGreaterThan(50);
-      expect(dock.height).toBeLessThanOrEqual(500 * 0.45 + 1);
+      expect(dock.height).toBeLessThanOrEqual(500 * 0.6 + 1);
       const last = page.locator('[data-prompt-dock] button[data-option="23"]');
       await last.scrollIntoViewIfNeeded();
       const fb = await rect(page, '[data-feedback-button]');

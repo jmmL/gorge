@@ -577,7 +577,11 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 	case kop.OpSearchEx, kop.OpChooseMove:
 		return s.startSearch(k, in), true
 	case kop.OpChangeZoneAll, kop.OpChangeZoneAllEx:
-		return s.execChangeZoneAll(k, in, false), true
+		done := s.execChangeZoneAll(k, in, false)
+		if done && s.exwPicking() {
+			s.exwPickEnd() // zone_exileturnup.go: the kept cards moved
+		}
+		return done, true
 	case kop.OpDigEx:
 		return s.startDig(k, in), true
 	case kop.OpDigUntil:
@@ -707,6 +711,9 @@ func (s *State) execGen(k *prep, in *kop.Instr) (ok, done bool) {
 		}
 		if in.C&(1<<13) != 0 {
 			s.g.freeP |= freeRemember // RememberPlayed$ True (cast_playremember.go)
+		}
+		if in.B.N&1 != 0 { // seat-ok: OpCastFree's B bit 0 is the energy PlayCost$ flag
+			s.g.freeP |= freeEnergyMV // PlayCost$ PayEnergy<ConvertedManaCost> (cast_freeenergy.go)
 		}
 		if uint16(in.C)&castFreeImprint != 0 {
 			s.g.freeP |= freeImprint // ImprintPlayed$ True (cast_playimprint.go)

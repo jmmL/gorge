@@ -381,7 +381,7 @@
     aria-label={`Auto: ${autoStatus}`}
     title={`Auto: ${autoStatus}`}
     onclick={(e) => { logic.pressAuto(); blurAfterPointer(e); }}
-  ><span aria-hidden="true">AUTO</span></button>
+  ><span aria-hidden="true">{logic.machinePaused ? 'AUTO: PAUSED' : logic.auto ? 'AUTO: ON' : 'MANUAL'}</span></button>
   {#if logic.autoManaAvailable && !logic.autoPayOnly}
   <button
     class="mode-chip payment-toggle"

@@ -93,6 +93,9 @@ func (s *State) resolveTop(k *prep) {
 		s.res.flags |= rfTrigGone
 	}
 	s.btSrcCtrlRes(k, &e) // gorge reads TriggeredSourceController now (trig_srcctrllive.go)
+	if k.gen != nil && k.gen.anyCastProv {
+		s.unbindTrigCastHandGone(k, &e) // trig_castprovenance.go
+	}
 	if k.gen != nil {
 		s.g.nimp = 0
 		s.impSeedOnResolve(k, &e)               // its source's kept Imprinted (zone_imprint.go)

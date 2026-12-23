@@ -408,3 +408,9 @@ func (s *State) coldClrSlot(sl Slot) {
 		}
 	}
 }
+
+// CopySize is the number of bytes CopyFrom(src) writes into its destination when src is s (exp 254 counters): the
+// core, the live permanents and the cold buffer. Read only; never called on the transition path.
+func (s *State) CopySize() int {
+	return int(unsafe.Sizeof(s.stateCore)) + int(s.permHi)*int(unsafe.Sizeof(s.perms[0])) + len(s.cold.buf)*8
+}

@@ -40,7 +40,7 @@ describe('layout library storage', () => {
     const profile = defaultProfile();
     expect(HAND_SCALE_MIN).toBe(0.6);
     expect(HAND_SCALE_MAX).toBe(1.6);
-    expect(HAND_SCALE_DEFAULT).toBe(1);
+    expect(HAND_SCALE_DEFAULT).toBe(1.05);
     const old = JSON.parse(JSON.stringify(profile));
     delete old.hand.scale;
     expect(validate(old)?.hand.scale).toBe(HAND_SCALE_DEFAULT);

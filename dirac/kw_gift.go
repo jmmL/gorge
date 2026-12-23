@@ -214,6 +214,10 @@ func (s *State) reverseCast(k *prep) {
 		s.unfaceDilemma() // trig_dilemma.go
 	}
 	s.g.evSel = 0 // a spell's or activation's evidence picks (CR 733.1: nothing was exiled)
+	// a combined target ask the reversed build opened (modal_charmnum.go:
+	// a charm reversed for a chosen mode with no target) ends with it, so
+	// the next cast never resumes a stale ask (exp 179 ev9 fx-mh3 pair 448)
+	s.g.mt = multiTgt{}
 	if s.bld().bfl&bflCrime != 0 && DebugCrimeStats != nil {
 		if s.npend != 0 {
 			DebugCrimeStats.ReversedQueued++

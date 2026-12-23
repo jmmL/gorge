@@ -24,9 +24,12 @@ import "github.com/adams-shaun/gorge/dirac/kop"
 //     601.2f).
 //   - a paid emerge queues nothing (casualtyTrigger).
 //
-// gorge's planner prices no "emerged" cast (potentialModeBaseCost has no
-// arm), so under a gorge surface the option exists only when the floating
-// pool pays, the offering cast's rule.
+//   - under a gorge surface the cast is also one of gorge's potential plays
+//     (potentialModeBaseCostEmerged, exp 281): offered when a witness pays
+//     the largest candidate's reduced cost and leaves a creature to sacrifice
+//     (emergePlanPays), and lowered by tapping that witness before the
+//     sacrifice ask (lowerEmergeWitness). Before exp 281 gorge's planner had no "emerged"
+//     arm and the option existed only when the floating pool paid it.
 
 // DebugEmergeNoReduce prices the emerge cast at the full emerge cost
 // (mutation testing only: the lockstep must catch it).
@@ -73,8 +76,11 @@ func (s *State) offerEmerge(k *prep, d *Decision, p uint8, o Obj, c CardID, av *
 	if !s.spellTargetsFeasible(k, c, p) || !s.spellCostsFeasible(k, c, p, o) {
 		return
 	}
-	gorgeSurface := s.cfg&(cfgGorgeAutopay|cfgGorgeLowering) != 0 && s.g.availX&availWalk == 0
+	if s.emergeGrantStop(k, p, c, o, av) {
+		return // kw_tapgrantpair.go
+	}
 	cd := &k.t.Cards[c]
+	gorgeSurface := s.cfg&(cfgGorgeAutopay|cfgGorgeLowering) != 0 && s.g.availX&availWalk == 0
 	for m := s.ctrlM[p]; m.any(); m = m.rest() {
 		sl := m.first()
 		if !s.emergeCand(k, p, sl) {
@@ -85,11 +91,95 @@ func (s *State) offerEmerge(k *prep, d *Decision, p uint8, o Obj, c CardID, av *
 			continue
 		}
 		if gorgeSurface && !s.sneakPoolPays(k, p, c, o, &cost) {
-			continue // gorge's planner prices no emerged mode
+			continue // the real walk's offer reads the floating pool; the planner's below
 		}
 		d.add(MakeAction(AkMayFlash, TCode(o), 0, 0))
 		return
 	}
+	if gorgeSurface && s.emergePlanPays(k, p, c, o, av) {
+		// gorge's potential play (potentialModeBaseCostEmerged), lowered
+		d.add(MakeAction(AkMayFlash, TCode(o), 0, 0))
+	}
+}
+
+// emergeWitnessCost is gorge's planned emerge price (potentialModeBaseCost's
+// "emerged" row): the emerge cost less the largest mana value among the
+// creatures p may sacrifice, with the cost statics. ok is false when p has no
+// candidate.
+func (s *State) emergeWitnessCost(k *prep, p uint8, c CardID, o Obj) (kop.ManaCost, bool) {
+	best := -1
+	for m := s.ctrlM[p]; m.any(); m = m.rest() {
+		if sl := m.first(); s.emergeCand(k, p, sl) {
+			if mv := s.emergeSacMV(k, sl); mv > best {
+				best = mv
+			}
+		}
+	}
+	if best < 0 {
+		return kop.ManaCost{}, false
+	}
+	return s.adjustCost(k, p, c, o, emergeReduce(k.t.Cards[c].EmergeCost, best)), true
+}
+
+// emergeWitnessKept is gorge's planReserving for the emerge cast's
+// Sac<1/Creature> part (CR 601.2g-h): the witness for cost with nothing
+// reserved when it leaves some candidate creature unsacrificed, else the first
+// candidate, in battlefield order, whose reservation (planner.kept: it may
+// still tap for mana, but its sacrifice alternative is withheld) leaves a
+// witness. An Eldrazi Spawn that is the only creature cannot pay {C} by its
+// sacrifice and be the emerge sacrifice too. ok is false when no plan pays.
+func (s *State) emergeWitnessKept(k *prep, p uint8, c CardID, o Obj, cost *kop.ManaCost) (kept slotMask, ok bool) {
+	var cands [MaxPerm]Slot
+	nc := 0
+	for m := s.ctrlM[p]; m.any(); m = m.rest() {
+		if x := m.first(); s.emergeCand(k, p, x) {
+			cands[nc] = x
+			nc++
+		}
+	}
+	for i := 1; i < nc; i++ {
+		for j := i; j > 0 && s.perms[cands[j]].ts < s.perms[cands[j-1]].ts; j-- {
+			cands[j], cands[j-1] = cands[j-1], cands[j]
+		}
+	}
+	if nc == 0 {
+		return slotMask{}, false
+	}
+	// the probe runs before the cast's build: it prices the spell's own
+	// payment, so a restricted source the spell may spend counts (Sage of
+	// the Unknowable's {C} for a colourless spell; planner.rd)
+	rd := payDesc{class: pdSpell, card: c, src: NoSlot, og: s.restrOriginOfObj(o), instant: k.cards[c].instant || s.castFlash(k, p, c)}
+	pk := planner{dry: true, try: true, rd: rd, rdSet: true}
+	pc := *cost
+	s.tapForPK(k, p, &pc, 0, NoObj, false, false, &pk)
+	if !pk.found {
+		return slotMask{}, false
+	}
+	if s.sacLeft(&pk, &cands, nc) >= 1 {
+		return slotMask{}, true
+	}
+	for i := 0; i < nc && i < planReservationLimit; i++ {
+		r := planner{dry: true, try: true, rd: rd, rdSet: true}
+		r.kept.set(cands[i])
+		pc := *cost
+		s.tapForPK(k, p, &pc, 0, NoObj, false, false, &r)
+		if r.found && s.sacLeft(&r, &cands, nc) >= 1 {
+			return r.kept, true
+		}
+	}
+	return slotMask{}, false
+}
+
+// emergePlanPays reports whether gorge's potential planner finds a witness
+// for the emerge cast: the witness price is payable from p's sources and a
+// plan leaves a creature to sacrifice (emergeWitnessKept).
+func (s *State) emergePlanPays(k *prep, p uint8, c CardID, o Obj, av *avail) bool {
+	cost, ok := s.emergeWitnessCost(k, p, c, o)
+	if !ok || !s.castAffordsR(k, p, c, s.restrOriginOfObj(o), &cost, av) {
+		return false
+	}
+	_, ok = s.emergeWitnessKept(k, p, c, o, &cost)
+	return ok
 }
 
 // beginEmerge casts hand card o through its emerge cost: an ordinary cast,
@@ -101,6 +191,37 @@ func (s *State) beginEmerge(k *prep, o Obj) {
 	s.beginCast(k, o, castFace, 0)
 	s.bld().e.trigPl = trigPlMayFlash
 	s.bld().cas = casElected
+	if s.cfg&(cfgGorgeAutopay|cfgGorgeLowering) != 0 {
+		s.lowerEmergeWitness(k, o)
+	}
+}
+
+// lowerEmergeWitness taps the sources of gorge's planned emerge cast when the
+// floating pool does not pay it: the oracle lowers the potential play
+// (potentialModeBaseCostEmerged) by activating the witness's mana abilities
+// at priority, then casts from the pool, so the sacrifice ask sees the
+// floated mana (gorge emergeSacPayable reads the pool). The witness is the
+// emerge cost less the largest mana value among the creatures the caster may
+// sacrifice (emergeOfferCost with every candidate admitted), composed with
+// the cost statics, as the kicked cast's witness is (cast.go).
+func (s *State) lowerEmergeWitness(k *prep, o Obj) {
+	e := &s.bld().e
+	p, c := e.ctrl, e.card
+	cost, ok := s.emergeWitnessCost(k, p, c, o)
+	if !ok || s.sneakPoolPays(k, p, c, o, &cost) {
+		return // the pool pays: gorge's walk offers the cast itself, nothing is lowered
+	}
+	n0 := s.npend
+	if kept, ok := s.emergeWitnessKept(k, p, c, o, &cost); ok && kept.any() {
+		// the witness keeps the creature the sacrifice needs (planReserving)
+		w := planner{kept: kept}
+		s.tapForPK(k, p, &cost, 0, NoObj, false, false, &w)
+	} else {
+		s.tapFor(k, p, &cost, 0, NoObj)
+	}
+	if s.npend > n0 {
+		s.resolveLowerCounterTriggers(k, n0, k.cards[c].instant || s.castFlash(k, p, c))
+	}
 }
 
 // emergeOptions poses the emerge's sacrifice (gorge sacAsk on the reducing

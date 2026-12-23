@@ -968,10 +968,14 @@ func unlessCostLabel(cost string) string {
 	if len(fields) == 0 {
 		return "the cost"
 	}
-	var life, mana []string
+	var extras, mana []string
 	for _, f := range fields {
 		if n, ok := payLifeAmount(f); ok {
-			life = append(life, strconv.Itoa(n)+" life")
+			extras = append(extras, strconv.Itoa(n)+" life")
+			continue
+		}
+		if n, ok := payEnergyAmount(f); ok {
+			extras = append(extras, strconv.Itoa(n)+" energy")
 			continue
 		}
 		if _, err := strconv.Atoi(f); err == nil {
@@ -992,13 +996,25 @@ func unlessCostLabel(cost string) string {
 		return "the cost"
 	}
 	switch {
-	case len(life) == 0:
+	case len(extras) == 0:
 		return cost // plain mana cost, verbatim as before
 	case len(mana) == 0:
-		return strings.Join(life, ", ")
+		return strings.Join(extras, ", ")
 	default:
-		return strings.Join(mana, " ") + " and " + strings.Join(life, ", ")
+		return strings.Join(mana, " ") + " and " + strings.Join(extras, ", ")
 	}
+}
+
+func payEnergyAmount(f string) (int, bool) {
+	inner, ok := strings.CutPrefix(f, "PayEnergy<")
+	if !ok || !strings.HasSuffix(inner, ">") {
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.TrimSuffix(inner, ">"))
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	return n, true
 }
 
 // payLifeAmount reports whether f is Forge's FIXED life-payment token

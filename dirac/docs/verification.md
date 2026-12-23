@@ -11,6 +11,7 @@ Related: [dirac/README.md](../README.md) (the Go API), [cards.md](cards.md) (how
 
 | Question | Tool | What it does |
 |---|---|---|
+| Does dirac meet gorge's rules scenarios? | `dirac/oracle/scensuite`, `dirac/oracle/cmd/scenbridge` ([scenario-bridge.md](scenario-bridge.md)) | Plays gorge's oracle scenarios (the hand Oracle audit, the XMage ports, dirac's own MH3 port) from a scripted start, replays the runner's answers on dirac in lockstep, and holds each scenario's outcome to a baseline. |
 | Does dirac play this game exactly like gorge? | `dirac/oracle` lockstep, driven by `dirac/oracle/cmd/kfuzz` | Plays the same decks and seed on both engines; compares the canonical option list at every decision and the state projection after every committed action. |
 | Does a recorded game replay? | `oracle.Repro`, `oracle.Replay`; `kfuzz -repro`, `kfuzz -replay` | `Repro` stores a divergence's action prefix; `Replay` re-executes a dirac game in gorge with dirac's chance draws forced. |
 | Does the heuristic bot choose the same? | `dirac/oracle/cmd/khbot`, `oracle/hbot_parity.go` | gorge's auto-pay heuristic bot plays gorge; its dirac port (`dirac/search/hbot`) answers the same decisions on dirac state; prints agreement per decision kind. |

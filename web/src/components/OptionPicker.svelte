@@ -158,7 +158,7 @@
       title={actionAccessibleLabel(action)}
       onclick={(event) => {
         event.stopPropagation();
-        postSingleAction(tileOptions, true, event.ctrlKey);
+        postSingleAction(tileOptions, true, event.ctrlKey || event.metaKey);
       }}
     >
       <span aria-hidden="true">{ACTION_GLYPHS[icon]}</span>
@@ -211,7 +211,7 @@
               style:left="{point.x}px"
               style:top="{point.y}px"
               style:--pip={isManaChoice && mana ? `var(--mana-${mana.toLowerCase()})` : undefined}
-              onclick={(event) => choose(opt, event.ctrlKey)}
+              onclick={(event) => choose(opt, event.ctrlKey || event.metaKey)}
             >
               {#if isManaChoice}<span aria-hidden="true">{mana}</span>{:else}<span>{wheelFace(opt)}</span>{/if}
             </button>
@@ -268,7 +268,7 @@
         <ul class="menu" role="menu" aria-label="Options {subject}">
           {#each tileOptions.list as opt (opt.index)}
             <li role="none">
-              <button class="menu__item" type="button" role="menuitem" onclick={(event) => choose(opt, event.ctrlKey)}>
+              <button class="menu__item" type="button" role="menuitem" onclick={(event) => choose(opt, event.ctrlKey || event.metaKey)}>
                 {promptWords(opt.label)}
               </button>
             </li>

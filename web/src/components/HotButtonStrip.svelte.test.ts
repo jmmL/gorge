@@ -204,7 +204,7 @@ describe('HotButtonStrip — the status chip', () => {
     expect(html).toMatch(/data-play-mode="casual"/);
     expect(html).toContain('title="Auto: Casual"');
     expect(html).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="true"[^>]*data-play-mode="casual"[^>]*data-auto-status/);
-    expect(html).toContain('>AUTO</span></button>');
+    expect(html).toContain('>AUTO: ON</span></button>');
     expect(html).toContain('data-auto-pay-toggle');
     expect(html).toContain('AUTO MANA');
   });
@@ -216,7 +216,7 @@ describe('HotButtonStrip — the status chip', () => {
     const liveHtml = stripState(live, priority);
     expect(liveHtml).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="true"[^>]*data-play-mode="casual"[^>]*data-auto-status/);
     expect(liveHtml).toContain('aria-label="Auto: Casual"');
-    expect(liveHtml).toContain('>AUTO</span></button>');
+    expect(liveHtml).toContain('>AUTO: ON</span></button>');
     live.pressAuto();
     expect(live.auto).toBe(false);
     expect(live.machinePaused).toBe(false);
@@ -227,7 +227,7 @@ describe('HotButtonStrip — the status chip', () => {
     expect(paused.auto).toBe(true);
     const pausedHtml = stripState(paused, priority);
     expect(pausedHtml).toMatch(/<button[^>]*role="switch"[^>]*aria-checked="false"[^>]*data-play-mode="paused"[^>]*data-auto-status[^>]*data-auto-note/);
-    expect(pausedHtml).toContain('>AUTO</span></button>');
+    expect(pausedHtml).toContain('>AUTO: PAUSED</span></button>');
     paused.pressAuto();
     expect(paused.machinePaused).toBe(false);
     expect(paused.auto).toBe(true);
@@ -244,7 +244,7 @@ describe('HotButtonStrip — the status chip', () => {
     const html = stripState(state, priority);
     expect(html).toMatch(/data-play-mode="paused"/);
     expect(html).toContain('data-auto-note');
-    expect(html).toContain('>AUTO</span></button>');
+    expect(html).toContain('>AUTO: PAUSED</span></button>');
     expect(html).toContain('Press the Auto switch (or apply a preset)');
     expect(html).not.toMatch(/data-play-mode="casual"/);
   });

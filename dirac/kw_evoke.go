@@ -12,7 +12,11 @@ import "github.com/adams-shaun/gorge/dirac/kop"
 // mode 0 with castEvokeTgt in the target byte; legal.go sets genState.impCast
 // (a card has either impending or evoke, never both), and beginCast marks the
 // build entry spcEvoked, bit 10 of stackEntry.spc (0 B: the bit
-// reserved). A stack copy clears spc, so a copy is not evoked. buildCost
+// reserved). A stack copy keeps only spcEvoked of spc: it copies the
+// alternative-cost choice (CR 707.10; gorge strips only cast provenance from
+// a copy's CastFlags, and FlagEvoked is not), so an evoked spell's copy
+// resolves into a token that is sacrificed too (exp 179 ev10 fx-mh3 pairs
+// 810, 906: Echoes of Eternity copying an evoked Nulldrifter). buildCost
 // prices EvokeCost; the cast is lowered like a warp cast (cast.go). A
 // non-mana evoke part (CardDef.EvokePick: the MH2 Incarnations' "exile a
 // <colour> card from your hand") gates the offer on a candidate and is the

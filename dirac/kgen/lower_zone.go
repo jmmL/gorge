@@ -125,6 +125,9 @@ func (lc *lowerCtx) changeZoneMove(ps *params) error {
 	}
 	if ps.is("RememberChanged", "True") {
 		flags = append(flags, "Remember")
+	} else if lc.fdImplicitRemember(ps, origin, dest) { // lower_avacyn.go
+		flags = append(flags, "Remember")
+		lc.fdImplicitRem = true
 	}
 	if v, ok := ps.get("ForgetChanged"); ok {
 		// the moved object leaves the resolution's remembered set (gorge
@@ -2647,6 +2650,10 @@ func (lc *lowerCtx) playRememberedAlt(alt, valid string) (string, error) {
 
 // play lowers api:Play's four resolution-time free-cast spellings.
 func (lc *lowerCtx) play(ps *params) error {
+	energyMV, err := playEnergyCost(ps) // lower_playenergy.go
+	if err != nil {
+		return err
+	}
 	// Named parameters this reader does not model: refuse rather than drop.
 	// A parameter the ability reader already modelled (SorcerySpeed$ on an
 	// AB, which sets the ability's timing) is not one this reader drops.
@@ -2688,8 +2695,8 @@ func (lc *lowerCtx) play(ps *params) error {
 	// kernel's freeQ drain, turn_gen.go). Only the literal True is the free
 	// cast (the exile-granted ability's copy rides the same bit,
 	// lower_exilegrant.go).
-	paid := !ps.is("WithoutManaCost", "True")
-	mandatory := !ps.is("Optional", "True") // gorge's ask has Min 1 (lower_playshapes.go)
+	paid := !ps.is("WithoutManaCost", "True") && !energyMV // an energy PlayCost$ replaces the mana cost: no mana is paid
+	mandatory := !ps.is("Optional", "True")                // gorge's ask has Min 1 (lower_playshapes.go)
 	if c, ok := ps.get("Controller"); ok && c != "You" {
 		return refuse("Play Controller %q", c)
 	}
@@ -2780,6 +2787,12 @@ func (lc *lowerCtx) play(ps *params) error {
 	}
 	if paid {
 		cs += "|Paid"
+	}
+	if energyMV {
+		if copyCard || hideDef {
+			return refuse("Play PlayCost$ beside CopyCard$ or a Hideaway")
+		}
+		cs += "|EnergyMV"
 	}
 	var repeatN lValue
 	if repeat {
@@ -3014,8 +3027,18 @@ func (lc *lowerCtx) effectAPI(ps *params) error {
 		return err
 	}
 	if ps.is("Duration", "Permanent") {
+		rolling := lc.rollingPlay && ps.is("ImprintOnHost", "True")
+		if rolling {
+			ps.consume("ImprintOnHost")
+		}
 		if ok, err := lc.partitionMayPlay(ps, ss); ok || err != nil {
+			if ok && err == nil && rolling {
+				lc.rollingImprint() // lower_rollingplay.go
+			}
 			return err
+		}
+		if rolling {
+			return refuse("rolling play Effect beside a permission partitionMayPlay does not lower")
 		}
 		if len(ss) != 1 {
 			return lc.emblemStatics(ps, st, ss) // lower_emblempermanent.go

@@ -2,6 +2,7 @@ import { type Browser } from 'playwright';
 import { browserURL, sharedBrowser } from '../test/browser';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { PlayerView, SeatInfo, StackView, View } from '../protocol';
+import { defaultProfile } from '../lib/layoutprofile';
 
 /**
  * Arrows — the overlay's geometry pin, driven against the REAL production
@@ -133,6 +134,19 @@ describe('Arrows — the overlay escapes the felt clip and tracks the rail (real
     for (const ep of ['**/api/subscribe', '**/api/unsubscribe']) {
       await page.route(ep, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
     }
+    // Keep the right rail visible so Table.svelte renders the stack in the rail
+    // (the default hidden-rail layout mounts FloatingStack inside the board).
+    const profile = defaultProfile();
+    profile.panels.rail = 'right';
+    await page.addInitScript((p) => {
+      localStorage.setItem('gorge.layouts.v1', JSON.stringify({
+        version: 1,
+        current: p,
+        profiles: {},
+        order: [],
+        active: null,
+      }));
+    }, profile);
     await page.goto(`${url}src/components/Arrows.geometry.html`);
     // THE production-mount assertion: the fixture never renders Arrows
     // itself, so this selector can only match the overlay Table.svelte

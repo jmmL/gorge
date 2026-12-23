@@ -210,16 +210,19 @@
     box-shadow: inset 0 0 0 1px var(--edge-felt);
   }
 
+  .stacked > :global(.tile-wrap) {
+    position: relative;
+    z-index: 1;
+  }
   /* The tab: a real plate on the spine, in the instrument's voice because a
      count is a value. It is the only thing on the pile that is not a card. */
   .count {
     position: absolute;
-    /* Hung entirely in the gutter, off the pile's exposed edge: the card's
-       own bottom-left corner belongs to the counters band. translateX keeps
-       it outside whatever width the number needs. */
-    left: calc(var(--spine) * -2);
-    bottom: var(--sp-2);
-    transform: translateX(-100%);
+    /* Anchored on the left spine without extending back over the neighbouring
+       tile in the row. */
+    left: -6px;
+    bottom: 4px;
+    z-index: 4;
     background: var(--felt-sunk);
     color: var(--gilt);
     border: 1px solid var(--gilt);
@@ -231,6 +234,7 @@
     line-height: 1.4;
     letter-spacing: -0.02em;
     padding: 0 0.35em;
+    white-space: nowrap;
     transition: border-color 0.12s ease-out, color 0.12s ease-out;
   }
   .stacked.expanded .count {
@@ -250,18 +254,16 @@
      on a collapsed pile, so the expanded repositioning below cannot reach
      it. */
   .count.ready {
-    bottom: calc(var(--sp-2) + 2.1em);
+    bottom: calc(4px + 1.95em);
   }
 
   /* The tapped representative: a quarter-turned card
-     lying across the pile's bottom-right corner and sticking out past it,
-     like the tapped card it stands in for. Absolutely positioned, so it is
-     out of the flex flow and the ghost layers still trace the lead face's
-     own box — the pile stays square and its geometry is otherwise untouched.
-     The offsets clear the pile's corner without reaching the tab gutter on
-     the left or overlapping a neighbouring pile materially. */
+     lying behind the pile's bottom-right corner and sticking out past it,
+     like the tapped card it stands in for. Positioned behind the lead tile
+     (z-index: 0) so its title bar never paints over the ready lead card. */
   .tapped-rep {
     position: absolute;
+    z-index: 0;
     right: calc(var(--sp-2) * -1.5);
     bottom: calc(var(--sp-2) * -1);
   }

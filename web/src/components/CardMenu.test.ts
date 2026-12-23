@@ -44,7 +44,7 @@ describe('Ctrl held on a card-menu cast holds priority (the tile post thread)', 
 
     await page.locator('#radial .badge').click();
     await wheel.locator('button[data-wire-index="8"]').waitFor();
-    await wheel.locator('button[data-wire-index="8"]').click({ modifiers: ['Control'] });
+    await wheel.locator('button[data-wire-index="8"]').click({ modifiers: ['ControlOrMeta'] });
     expect(await posted(page)).toEqual([[3, true, false], [8, true, true]]);
     await page.close();
   });
@@ -53,7 +53,7 @@ describe('Ctrl held on a card-menu cast holds priority (the tile post thread)', 
     const page = await browser.newPage();
     await page.goto(`${url}src/components/CardMenu.fixture.html`);
 
-    await page.locator('#single [data-single-action]').click({ modifiers: ['Control'] });
+    await page.locator('#single [data-single-action]').click({ modifiers: ['ControlOrMeta'] });
     expect(await posted(page)).toEqual([[21, true, true]]);
 
     await page.locator('#single [data-single-action]').click();

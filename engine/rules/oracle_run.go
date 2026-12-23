@@ -87,6 +87,9 @@ type oracleScenario struct {
 	// scenario's own turn. Never decoded from JSON.
 	padInert    int
 	padBaseTurn int
+	// bridge, when set, plays the scenario from bridge.cfg's scripted start
+	// for the dirac scenario bridge (oracle_bridge.go). Never decoded from JSON.
+	bridge *oracleBridge
 }
 
 // oracleDieRoll is one recorded die result: the scenario step whose window
@@ -460,6 +463,8 @@ type oracleRun struct {
 	exactRefs map[string]bool
 	// padInert mirrors sc.padInert: the inert seats of a padded run.
 	padInert int
+	// bridge mirrors sc.bridge: a run from a scripted start (oracle_bridge.go).
+	bridge *oracleBridge
 }
 
 func (r *oracleRun) logf(format string, a ...any) {
@@ -874,6 +879,9 @@ func validateOracleDieRolls(sc oracleScenario) error {
 // named card moved to its setup zone. Every seat's setup permanents are
 // settled (events.SetupSettled), so none is summoning sick on turn 1.
 func (r *oracleRun) build(sc oracleScenario) error {
+	if r.bridge != nil {
+		return r.buildBridge(sc)
+	}
 	seats, err := oracleSeatCount(sc.Players)
 	if err != nil {
 		return err
@@ -1341,7 +1349,7 @@ func (r *oracleRun) submit(d *decision.Decision, choices []int, why string) erro
 		r.decisions = append(r.decisions, od)
 		recorded = len(r.decisions) - 1
 	}
-	if err := r.e.Submit(decision.Intent{Seq: d.Seq, Player: d.Player, Choices: choices}); err != nil {
+	if err := r.e.Submit(r.bridgeIntent(d, choices)); err != nil {
 		return harnessf("submit %s %v: %v (options %s)", d.Kind, choices, err, optionDump(d))
 	}
 	if recorded >= 0 {
@@ -1939,19 +1947,13 @@ func (r *oracleRun) untilPriority(why string) error {
 }
 
 func (r *oracleRun) addMana(seat state.PlayerID, mana string) error {
-	d := r.e.Pending()
-	if d == nil || d.Kind != decision.KPriority || d.Player != seat {
-		return harnessf("mana: p%d does not hold priority", seat)
-	}
-	before := r.e.Pending()
-	for _, c := range mana {
-		if !strings.ContainsRune("WUBRGC", c) {
-			return harnessf("mana: bad symbol %q", c)
+	if r.bridge != nil {
+		if err := r.bridgeStandIn(OracleStandIn{Seat: int(seat), Mana: mana}); err != nil {
+			return err
 		}
-		r.e.emit(events.Event{Kind: events.ManaAdd, Player: seat, Counter: string(c), Amount: 1})
+	} else if err := oracleSeedMana(r.e, seat, mana); err != nil {
+		return err
 	}
-	r.e.priorityRound()
-	regrantStalePriority(r.e, pendingSeq(before))
 	r.logf("  [mana] p%d +%s", seat, mana)
 	return nil
 }
@@ -2983,7 +2985,7 @@ func scenarioRevisitsUpkeep(sc oracleScenario) bool {
 // runOracleScenarioSpare is runOracleScenarioWith building its engines on
 // sp's recycled storage (see oracleRun.spare).
 func runOracleScenarioSpare(reg *cards.Registry, sc oracleScenario, noSnapshot bool, sp *Spare) (fails []string, transcript []string, run *oracleRun) {
-	r := &oracleRun{reg: reg, refs: map[string]state.ObjID{}, exactRefs: map[string]bool{}, noSnapshot: noSnapshot, step: -1, spare: sp, xmageFixture: sc.xmageFixture, revisitsUpkeep: scenarioRevisitsUpkeep(sc), padInert: sc.padInert}
+	r := &oracleRun{reg: reg, refs: map[string]state.ObjID{}, exactRefs: map[string]bool{}, noSnapshot: noSnapshot, step: -1, spare: sp, xmageFixture: sc.xmageFixture, revisitsUpkeep: scenarioRevisitsUpkeep(sc), padInert: sc.padInert, bridge: sc.bridge}
 	run = r
 	defer func() {
 		if p := recover(); p != nil {

@@ -804,6 +804,19 @@ func planDeclinesAddCost(k *prep, c CardID) bool {
 	return ac.Flags&^(kop.CostSac|kop.CostDiscard|kop.CostDiscardFiltered) != 0 || ac.ExileBf || sacXCost(ac) || ac.SacHalf || ac.CloseEnc || discardXCost(ac) // an Exile<N/Spec> part is "cost:exile" (cost_exilebf.go); an announced Sac<X/Spec> is not "cost:sacrifice" admissible, nor an announced Discard<X/Spec> "cost:discard" (PlanNonManaAdmissible; cost_sacx.go, cost_discardfiltered.go); the choose pick is "shape:additional_cost" too (cost_closeenc.go)
 }
 
+// lifeAddCost reports a spell whose additional cost pays life, alone or beside
+// the fixed sacrifice or discard gorge's cast planner admits, and nothing else
+// (planDeclinesAddCost's other parts stay unpriced). Only the cast planner
+// declines the life part ("shape:additional_cost"): the potential planner
+// prices the composed cost, whose life takes no mana, so the prefix search
+// must price the cast too, or the offer counts a granted source the cast never
+// taps and its payment has no plan (Toxic Deluge under Path of Annihilation).
+func lifeAddCost(k *prep, c CardID) bool {
+	ac := spellAddCost(k, c)
+	return ac.Flags&kop.CostPayLife != 0 && ac.Flags&^(kop.CostPayLife|kop.CostSac|kop.CostDiscard|kop.CostDiscardFiltered) == 0 &&
+		!ac.ExileBf && !sacXCost(ac) && !ac.SacHalf && !ac.CloseEnc && !discardXCost(ac)
+}
+
 // plannedCastCost is the cost gorge's cast planner prices for p's cast of
 // o in kernel cast mode (0 plain, bit 1 flashback); ok is false for the
 // casts it never plans (FeatPlannedCast).
@@ -820,7 +833,11 @@ func (s *State) plannedCastCost(k *prep, p uint8, o Obj, mode uint8) (kop.ManaCo
 // listener on a battlefield) from its composed cost, as gorge's potential
 // planner does (potential_plan.go manaSpentReaderComposed): the reader changes
 // no price, and the cast then takes its place among the plays whose prefix
-// searches potentialScriptPlays caps.
+// searches potentialScriptPlays caps. composed also prices a flashback cast
+// with a life part (fbLifeUnplanned: Deep Analysis's "{1}{U}, Pay 3 life"),
+// which only the cast planner declines: the prefix search must price it, or
+// the offer counts a granted source the cast never taps and its payment has
+// no plan.
 func (s *State) plannedCastCostOf(k *prep, p uint8, o Obj, mode uint8, hyb, composed bool) (kop.ManaCost, bool) {
 	c := s.objs[o].card
 	refused := planNeverPricesCore(k, c, hyb, composed, false) || s.boardLifeTgtDep(k, p, c, o) || s.boardRaiseTgtDep(k, p, c, o) || s.stackTgtDep(k, c)
@@ -838,7 +855,7 @@ func (s *State) plannedCastCostOf(k *prep, p uint8, o Obj, mode uint8, hyb, comp
 			return kop.ManaCost{}, false
 		}
 	}
-	if s.fbBeholdUnplanned(k, p, o, mode) || s.fbLifeUnplanned(k, p, o, mode) {
+	if s.fbBeholdUnplanned(k, p, o, mode) || !composed && s.fbLifeUnplanned(k, p, o, mode) {
 		return kop.ManaCost{}, false
 	}
 	cost := k.cards[c].cost
@@ -873,6 +890,22 @@ func (s *State) plannedCastCostOf(k *prep, p uint8, o Obj, mode uint8, hyb, comp
 		reserved = s.improviseReserved(k, p, cost.Generic)
 		cost = s.convokeCredit(k, SeatIx(p), c, o, cost)
 	}
+	cost = s.planTotalCost(k, p, o, mode, cost)
+	if lifted && reserved.any() && !s.improviseSourcesPay(k, p, o, reserved, &cost) {
+		// "cost:credit": the greedy credit is no proof, the manual window pays.
+		// A credit that holds back no artifact (no generic, or no untapped
+		// artifact: improviseAloneCast) is planned plainly, whatever the census
+		// pays: a filter's fee is the prefix search's, as for any plain cast
+		return kop.ManaCost{}, false
+	}
+	return cost, true
+}
+
+// planTotalCost is base's total as gorge's planners price p's cast of o in
+// mode: the commander tax and the cost statics (CR 601.2f), then the pips a
+// permission's or a conversion's rider lets any mana pay (CR 609.4b).
+func (s *State) planTotalCost(k *prep, p uint8, o Obj, mode uint8, cost kop.ManaCost) kop.ManaCost {
+	c := s.objs[o].card
 	// gorge's planner prices a command-zone cast with its CR 903.8 tax
 	// (offerCostForUsing composes it), so a cast whose untaxed price the
 	// printed sources pay but whose taxed one needs a granted source is the
@@ -894,14 +927,41 @@ func (s *State) plannedCastCostOf(k *prep, p uint8, o Obj, mode uint8, hyb, comp
 		// so mayPlayIgnoreColor no longer holds it.
 		cost = planUnderRider(cost, false, true)
 	}
-	if lifted && reserved.any() && !s.improviseSourcesPay(k, p, o, reserved, &cost) {
-		// "cost:credit": the greedy credit is no proof, the manual window pays.
-		// A credit that holds back no artifact (no generic, or no untapped
-		// artifact: improviseAloneCast) is planned plainly, whatever the census
-		// pays: a filter's fee is the prefix search's, as for any plain cast
-		return kop.ManaCost{}, false
+	return cost
+}
+
+// composedShapeCost is the price of p's plain or may-play cast of o whose
+// shape only gorge's cast planner declines: a Spree or Tiered face with a mode
+// that costs nothing more, a Replicate, Multikicker or Squad card cast without
+// the extra payment, an either-or additional cost (the part's mana on top when
+// no free part is payable). gorge's potential planner prices the composed cost
+// (potentialModeCastPlan), in its may-play mode as in the plain one, so the
+// prefix search taps a granted source for it; unpriced, the offer counts that
+// source, the cast never taps it and the payment has no plan ("autopay found
+// no plan": Collective Resistance played from Glimpse the Impossible's exile
+// under Path of Annihilation). ok is false for every other shape.
+func (s *State) composedShapeCost(k *prep, p uint8, o Obj, mode uint8) (cost kop.ManaCost, ok bool) {
+	c := s.objs[o].card
+	cd := &k.t.Cards[c]
+	switch {
+	case mode&^castMayPlay != 0 || cd.Cost.X != 0 || cd.BeholdExile || cd.SpellWaterbend != 0,
+		planDeclinesAddCost(k, c) && !lifeAddCost(k, c) && !cd.HasAltAdd,
+		k.gen != nil && k.gen.anyEvTargets && spellEvidenceTargets(cd),
+		s.contribPays(k, p, c, o, s.objs[o].zone == kop.ZoneHand):
+		return cost, false
+	case cd.HasModeCost:
+		ok = s.modalFloorFree(k, p, c)
+	default:
+		ok = cd.HasMultikicker || cd.HasAltAdd
 	}
-	return cost, true
+	if !ok {
+		return cost, false
+	}
+	cost = k.cards[c].cost
+	if cd.HasAltAdd && !s.altAddFreePart(k, p, c, o) {
+		cost = addCost(cost, s.altAddManaPart(k, c))
+	}
+	return s.planTotalCost(k, p, o, mode, cost), true
 }
 
 // FeatFaceDown reports whether battlefield object o is face down.
@@ -974,7 +1034,7 @@ func planNeverPricesCore(k *prep, c CardID, hyb, composed, modal bool) bool {
 		ac := spellAddCost(k, c)
 		return ac.Flags&^(kop.CostSac|kop.CostDiscard|kop.CostDiscardFiltered|kop.CostPayLife|kop.CostPayEnergy) != 0 || ac.ExileBf || sacXCost(ac) || discardXCost(ac)
 	}
-	if planDeclinesAddCost(k, c) {
+	if planDeclinesAddCost(k, c) && !(composed && lifeAddCost(k, c)) {
 		// The spell's own Cost$ is separate from an AlternateAdditionalCost
 		// either-or part (Mudbutton Cursetosser's Behold<1/Goblin>:2), which
 		// the cast flow's altAddAsk pays after the witness: a face carrying
@@ -2135,4 +2195,30 @@ func (s *State) FeatPaySubCounter() bool {
 func (s *State) FeatLifeTurn(p uint8) (gained, lost int) {
 	pl := &s.pl[SeatIx(p)]
 	return int(pl.lifeGained), int(pl.lifeLost)
+}
+
+// FeatAltCostsBefore is how many of gorge's alternativeCosts entries precede
+// a may-play static's free hand cast of o by p (Omniscience; rules
+// statics_altcost.go lists the battlefield grants first, then the card's own
+// alternative static, then the may-play alternatives): the battlefield grants
+// that apply (altGrants: Jodah, Fist of Suns) and the card's own static
+// (prepAltFree) when it is not itself the free cast. The free cast's
+// AltCostIndex is this plus one.
+func (s *State) FeatAltCostsBefore(p uint8, o Obj) int {
+	k := s.k()
+	c := s.objs[o].card
+	n := 0
+	if k.gen != nil && k.gen.anyAltGrant && s.statM.any() {
+		var gr [maxAltGrants]altGrantRef
+		n = s.altGrants(k, p, o, c, &gr)
+	}
+	if k.gen != nil && k.gen.altFree != nil && k.gen.altFree[c] != 0 {
+		// the card's own static precedes the may-play free cast, unless it
+		// is itself a free one ({0}, no picks: Mogg Salvage), which the
+		// kernel offers as this same free-cast action
+		if a := &k.t.Cards[c].Abilities[k.gen.altFree[c]-1]; a.Cost.Mana != (kop.ManaCost{}) || altPickCost(&a.Cost) {
+			n++
+		}
+	}
+	return n
 }

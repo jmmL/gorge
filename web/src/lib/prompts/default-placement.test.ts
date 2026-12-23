@@ -16,17 +16,17 @@ function memStorage(): Storage {
   };
 }
 
-describe('the shipped prompt placement is the lower rail slot', () => {
-  it('a fresh profile, an empty library and a fresh store all choose dock-bottom, in the right rail', () => {
-    expect(defaultProfile().panels.prompt.placement).toBe('dock-bottom');
-    expect(defaultProfile().panels.rail).toBe('right');
-    expect(loadLibrary(memStorage()).current.panels.prompt.placement).toBe('dock-bottom');
-    expect(loadLibrary(null).current.panels.prompt.placement).toBe('dock-bottom');
+describe('the shipped prompt placement is near-table with the rail hidden', () => {
+  it('a fresh profile, an empty library and a fresh store all choose table, with the rail hidden', () => {
+    expect(defaultProfile().panels.prompt.placement).toBe('table');
+    expect(defaultProfile().panels.rail).toBe('hidden');
+    expect(loadLibrary(memStorage()).current.panels.prompt.placement).toBe('table');
+    expect(loadLibrary(null).current.panels.prompt.placement).toBe('table');
     const store = new LayoutStore(memStorage());
-    expect(store.prompt.placement).toBe('dock-bottom');
-    // It resolves to the component's lower slot for an ordinary question.
-    expect(dockFromProfile(store.prompt, { w: 1000, h: 700 }).placement).toBe('rail-bottom');
-    expect(effectivePlacement(store.prompt, null)).toBe('rail-bottom');
+    expect(store.prompt.placement).toBe('table');
+    // It resolves to near-table for an ordinary question.
+    expect(dockFromProfile(store.prompt, { w: 1000, h: 700 }).placement).toBe('table');
+    expect(effectivePlacement(store.prompt, null)).toBe('table');
   });
 
   it('explicit saved placements are kept, not migrated to the new default', () => {

@@ -136,12 +136,11 @@ func twoAltResolve(t *testing.T, sc *scen, a Action, avoid Obj) (asked bool) {
 }
 
 // TestTwoAltKickerOffer: a two-alternative Kicker card in hand offers the
-// four casts gorge offers (unkicked, kicked 1, kicked 2, both). The
-// per-alternative casts ride gorge's floating-pool walk gate (legal_walk_hand.go's
-// and/or branch prices them with the hyp-nil offerCastable; its potential
-// planner has no kicked1/kicked2/kickedboth row), so they are offered exactly
-// when the floating pool pays the selection's total -- the scene floats the
-// mana the way a player does by activating mana abilities at priority.
+// four casts gorge offers (unkicked, kicked 1, kicked 2, both). Each is
+// offered when the floating pool pays the selection's total
+// (legal_walk_hand.go's and/or branch) or, since exp 179, when the sources
+// do (gorge's potential planner row potentialModeBaseCostKickedAlt, which the
+// oracle lowers): untapped lands count like a floated pool (CR 601.2b).
 func TestTwoAltKickerOffer(t *testing.T) {
 	four := func(sc *scen, o Obj) (plain, alt1, alt2, both bool) {
 		return twoAltCasts(t, sc, o)
@@ -161,8 +160,7 @@ func TestTwoAltKickerOffer(t *testing.T) {
 	if !plain || alt1 || !alt2 || both {
 		t.Fatalf("no red: plain=%v alt1=%v alt2=%v both=%v, want plain/alt2 only", plain, alt1, alt2, both)
 	}
-	// no mana at all: nothing is offered (gorge's pool gate refuses; the
-	// potential planner has no per-alternative row to lower).
+	// no mana at all: nothing is offered.
 	sc, o, _ = twoAltScene(t, 0, 0, 0)
 	plain, alt1, alt2, both = four(sc, o)
 	if plain || alt1 || alt2 || both {
@@ -175,12 +173,26 @@ func TestTwoAltKickerOffer(t *testing.T) {
 	if !plain || alt1 || alt2 || both {
 		t.Fatalf("green only: plain=%v alt1=%v alt2=%v both=%v, want plain only", plain, alt1, alt2, both)
 	}
-	// three units: {2}{G}{R} (4) and {2}{G}{W} (4) and the both total (5) are
-	// unpayable; the plain cast stays.
-	sc, o, _ = twoAltScene(t, 2, 1, 1)
+	// three units floated and no lands: {2}{G}{R} (4) and {2}{G}{W} (4) and
+	// the both total (5) are unpayable; the plain cast stays.
+	sc, o, _ = twoAltScene(t, 0, 0, 0)
 	sc.s.pl[0].pool = [kop.NumManaKinds]uint8{kop.R: 1, kop.G: 2}
 	plain, alt1, alt2, both = four(sc, o)
 	if !plain || alt1 || alt2 || both {
 		t.Fatalf("3 units: plain=%v alt1=%v alt2=%v both=%v, want plain only", plain, alt1, alt2, both)
+	}
+	// nothing floated, the lands untapped: 4 Forests + Mountain + Plains pay
+	// every selection (the potential planner's row; Wastescape Battlemage was
+	// never kicked in exp 179's evidence before it)
+	sc, o, _ = twoAltScene(t, 4, 1, 1)
+	plain, alt1, alt2, both = four(sc, o)
+	if !plain || !alt1 || !alt2 || !both {
+		t.Fatalf("lands only: plain=%v alt1=%v alt2=%v both=%v, want all four", plain, alt1, alt2, both)
+	}
+	// lands without red: part one and both are unpayable
+	sc, o, _ = twoAltScene(t, 4, 0, 1)
+	plain, alt1, alt2, both = four(sc, o)
+	if !plain || alt1 || !alt2 || both {
+		t.Fatalf("lands, no red: plain=%v alt1=%v alt2=%v both=%v, want plain/alt2 only", plain, alt1, alt2, both)
 	}
 }

@@ -191,6 +191,12 @@ func (s *State) kickedAffords(k *prep, p uint8, c CardID, o Obj, kc *kop.ManaCos
 // from its own selection's total and offered through the same gates. A
 // single-cost Kicker (and an Offspring grant's) keeps today's one offer.
 func (s *State) offerKickedHand(k *prep, d *Decision, p uint8, c CardID, o Obj, base kop.ManaCost, cav *avail) {
+	if k.energyKickPair {
+		if n := energyKickOwed(&k.t.Cards[c]); n > 0 {
+			s.offerKickedEnergy(k, d, p, c, o, base, cav, n) // cost_energypair.go
+			return
+		}
+	}
 	if hasKicker2(&k.t.Cards[c]) {
 		for sel := uint8(1); sel <= 3; sel++ {
 			s.offerKickedSel(k, d, p, c, o, base, cav, sel)
@@ -220,13 +226,24 @@ func (s *State) offerKickedHand(k *prep, d *Decision, p uint8, c CardID, o Obj, 
 // (kickedPotentialPays).
 func (s *State) offerKickedSel(k *prep, d *Decision, p uint8, c CardID, o Obj, base kop.ManaCost, cav *avail, sel uint8) {
 	if sel != 0 {
-		if s.spellTargetsFeasibleFrom(k, c, p, o) && s.FeatPoolPaysKickAlt(p, o, sel) {
-			d.add(MakeAction(AkCast, TCode(o), kickAltTgtOf(sel), 1))
+		if !s.spellTargetsFeasibleFrom(k, c, p, o) {
+			return
 		}
-		return
+		if s.FeatPoolPaysKickAlt(p, o, sel) {
+			d.add(MakeAction(AkCast, TCode(o), kickAltTgtOf(sel), 1))
+			return
+		}
+		// gorge's potential planner prices the selection's total from the
+		// sources too (potentialModeBaseCostKickedAlt, CR 601.2b/702.33b), so
+		// past the pool the selection takes the single Kicker's gates below
+		// with its own parts as the additional cost
 	}
 	var kc kop.ManaCost
-	kc = addCost(base, s.kickPayment(k, p, c, o, true))
+	if sel != 0 {
+		kc = addCost(base, kickSelPayment(&k.t.Cards[c], sel))
+	} else {
+		kc = addCost(base, s.kickPayment(k, p, c, o, true))
+	}
 	if s.statM.any() || k.gen != nil {
 		kc = s.adjustCost(k, p, c, o, kc) // the reduction applies to the total (CR 601.2f)
 	}
@@ -280,7 +297,11 @@ func (s *State) offerKickedSel(k *prep, d *Decision, p uint8, c CardID, o Obj, b
 	// no gorgeOffersKicked cache read: the real affordability gate above is
 	// the same one legal_walk_hand.go's offer uses.
 	gorgeOK := cd.RepeatedKind == kop.RepeatSquad || cd.RepeatedKind == kop.RepeatReplicate || s.gorgeOffersKicked(p, o)
-	if aff && s.kickedChainFeasible(k, c, p) && gorgeOK && (!k.sacMana || s.kickWitness(k, p, c, o, &kf)) && (k.gen == nil || !k.gen.anyKickCost || s.kickerCostOffer(k, p, c, o)) &&
+	// the selection's offer re-checks the plain spell's targets alone (the
+	// two-part branch's targetsAvailable, checked above), and a two-part
+	// carrier prints no non-mana kicker cost (kgen)
+	single := sel == 0
+	if aff && (!single || s.kickedChainFeasible(k, c, p)) && gorgeOK && (!k.sacMana || s.kickWitness(k, p, c, o, &kf)) && (!single || k.gen == nil || !k.gen.anyKickCost || s.kickerCostOffer(k, p, c, o)) &&
 		!s.dhWithholdsCast(k, p, o, &kf) && // a hand cast the Diamonds alone fund: gorge's planner prices no plan (census_incomplete, mana_discardhand.go)
 		s.witnessKeepsTargets(k, p, c, o, &kf, false) { // a kicked total only a target-consuming sacrifice funds (Hurloon Battle Hymn's {W} from a Prism that is its only target): gorge's prefix search finds no script (cast_tgtkeep.go)
 		d.add(MakeAction(AkCast, TCode(o), kickAltTgtOf(sel), 1))

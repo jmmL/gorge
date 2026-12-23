@@ -127,13 +127,16 @@ func emergeBase(f *cards.Face) (Cost, bool) {
 	return pay.WithSpellAbilityExtras(f, base), true
 }
 
-// emergeCandidateCost applies ONLY the mandatory Emerge creature's mana value.
+// emergeCandidateCost applies ONLY the mandatory Emerge creature's mana value:
+// the permanent's own (state.ManaValue), so a prototyped creature reduces by
+// its prototype cost's mana value (CR 718.3b), not the printed face's
+// (Frogmyr Enforcer prototyped is 4, not 7; exp 281).
 func (e *Engine) emergeCandidateCost(base Cost, oid state.ObjID) Cost {
 	o := e.G.Obj(oid)
 	if o == nil || o.Face() == nil {
 		return base
 	}
-	return reduceGeneric(base, o.Face().ManaValue())
+	return reduceGeneric(base, state.ManaValue(e.G, o))
 }
 
 // emergeOfferCost checks each candidate against the caller's actual (or
@@ -153,8 +156,8 @@ func (e *Engine) emergeOfferCost(p state.PlayerID, id state.ObjID, f *cards.Face
 			continue
 		}
 		candidate := e.emergeCandidateCost(base, oid)
-		if payable(candidate) && o.Face().ManaValue() > best {
-			best, priced = o.Face().ManaValue(), candidate
+		if mv := state.ManaValue(e.G, o); payable(candidate) && mv > best {
+			best, priced = mv, candidate
 		}
 	}
 	return priced, best >= 0

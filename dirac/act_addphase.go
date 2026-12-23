@@ -274,6 +274,40 @@ func (s *State) addPhaseNext(next kop.Step) kop.Step {
 	if leaving == kop.StepCleanup || leaving == kop.StepAttackers && !s.declared {
 		return next
 	}
+	next, found := s.addPhaseWalk(leaving, next)
+	next = s.skipCombatNext(next, found)
+	g := &s.g
+	switch next {
+	case kop.StepBeginCombat:
+		if g.phCnt&15 < 15 {
+			g.phCnt++
+		}
+	case kop.StepEnd:
+		if g.phCnt>>4 < 15 {
+			g.phCnt += 16
+		}
+	}
+	return next
+}
+
+// addPhaseSkipped is the extra-phase walk for a step a printed phase skip
+// replaces (gorge applyBeginPhaseReplacement): the skipped step is left as
+// advance leaves one, so an extra phase whose range ends at it completes and
+// the walk resumes where that phase says (CR 500.8, 614.10). Necrodominance's
+// skipped draw step inside Shadow of the Second Sun's extra beginning phase
+// resumes at the end step after the postcombat main phase, not the precombat
+// main phase (exp 179 ev12 std-mh3 pairs 624, 1488). found false: no extra
+// phase splices or resumes there.
+func (s *State) addPhaseSkipped(k *prep, skipped, landed kop.Step) (kop.Step, bool) {
+	if k.gen == nil || !k.gen.anyAddPhase || s.g.nxph == 0 {
+		return landed, false
+	}
+	return s.addPhaseWalk(skipped, landed)
+}
+
+// addPhaseWalk is gorge's extraPhaseBoundary for the step being left: the
+// step entered after it (next, its natural successor, when found is false).
+func (s *State) addPhaseWalk(leaving, next kop.Step) (kop.Step, bool) {
 	g := &s.g
 	completed := false
 	var compAfter, resume, forced kop.Step
@@ -334,18 +368,7 @@ func (s *State) addPhaseNext(next kop.Step) kop.Step {
 		// ordinary combat an additional main phase resumes at
 		next, found = resume, true
 	}
-	next = s.skipCombatNext(next, found)
-	switch next {
-	case kop.StepBeginCombat:
-		if g.phCnt&15 < 15 {
-			g.phCnt++
-		}
-	case kop.StepEnd:
-		if g.phCnt>>4 < 15 {
-			g.phCnt += 16
-		}
-	}
-	return next
+	return next, found
 }
 
 // addPhaseNewTurn ends the turn's extra phases and ledger (gorge's TurnChange

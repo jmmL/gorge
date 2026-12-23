@@ -112,9 +112,10 @@
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', onScroll, { capture: true });
   });
+  const hasBlocks = $derived(lines.some((l) => l.kind === 'block'));
 </script>
 
-<div class="arrows" bind:this={root}>
+<div class="arrows" class:has-blocks={hasBlocks} bind:this={root}>
   <svg>
     <defs>
       <marker id="arrow-target" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -150,7 +151,8 @@
      solid and a step heavier than the dashed previews. */
   .line--target-hover { stroke: var(--verdigris, #6fb7ae); }
   .head--target-hover { fill: var(--verdigris, #6fb7ae); }
-  .line--attack { stroke: var(--ember); }
+  .line--attack { stroke: var(--ember); opacity: 0.72; transition: opacity 0.12s ease-out; }
+  .arrows.has-blocks .line--attack { opacity: 0.28; }
   .line--block { stroke: #5b9bff; }
   .head--target { fill: var(--verdigris); }
   .head--attack { fill: var(--ember); }

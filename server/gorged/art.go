@@ -343,6 +343,7 @@ func artKey(name string) string {
 }
 
 func (a *artCache) jpgPath(key string) string   { return filepath.Join(a.dir, key+".jpg") }
+func (a *artCache) artPath(key string) string   { return filepath.Join(a.dir, key+".art.jpg") }
 func (a *artCache) missPath(key string) string  { return filepath.Join(a.dir, key+".miss") }
 func (a *artCache) factsPath(key string) string { return filepath.Join(a.dir, key+".json") }
 func (a *artCache) facesPath(key string) string { return filepath.Join(a.dir, key+".faces") }
@@ -358,20 +359,24 @@ type cardFacts struct {
 	Toughness  string `json:"toughness,omitempty"`
 }
 
+// scryImageURIs holds the image variants read from Scryfall.
+type scryImageURIs struct {
+	Normal  string `json:"normal"`
+	ArtCrop string `json:"art_crop"`
+}
+
 // scryFace is one entry of Scryfall's card_faces: the face's printed name
 // (the face picker's key) plus the
 // printed facts and image the front-face fallback and the matching-face
 // path both read.
 type scryFace struct {
-	Name       string `json:"name"`
-	ManaCost   string `json:"mana_cost"`
-	TypeLine   string `json:"type_line"`
-	OracleText string `json:"oracle_text"`
-	Power      string `json:"power"`
-	Toughness  string `json:"toughness"`
-	ImageURIs  struct {
-		Normal string `json:"normal"`
-	} `json:"image_uris"`
+	Name       string        `json:"name"`
+	ManaCost   string        `json:"mana_cost"`
+	TypeLine   string        `json:"type_line"`
+	OracleText string        `json:"oracle_text"`
+	Power      string        `json:"power"`
+	Toughness  string        `json:"toughness"`
+	ImageURIs  scryImageURIs `json:"image_uris"`
 }
 
 // scryNamed is the slice of Scryfall's named-lookup response the cache
@@ -379,15 +384,13 @@ type scryFace struct {
 // /cards/named sidecar keeps. A multi-faced card carries its printed facts
 // on the faces, not the top level — see facts().
 type scryNamed struct {
-	Name       string `json:"name"`
-	ManaCost   string `json:"mana_cost"`
-	TypeLine   string `json:"type_line"`
-	OracleText string `json:"oracle_text"`
-	Power      string `json:"power"`
-	Toughness  string `json:"toughness"`
-	ImageURIs  struct {
-		Normal string `json:"normal"`
-	} `json:"image_uris"`
+	Name       string        `json:"name"`
+	ManaCost   string        `json:"mana_cost"`
+	TypeLine   string        `json:"type_line"`
+	OracleText string        `json:"oracle_text"`
+	Power      string        `json:"power"`
+	Toughness  string        `json:"toughness"`
+	ImageURIs  scryImageURIs `json:"image_uris"`
 	CardFaces []scryFace `json:"card_faces"`
 }
 
@@ -425,6 +428,20 @@ func (c *scryNamed) faceImage(name string) string {
 	}
 	if len(c.CardFaces) > 0 {
 		return c.CardFaces[0].ImageURIs.Normal
+	}
+	return ""
+}
+
+// faceArtCrop mirrors faceImage for Scryfall's art-only crop (image_uris.art_crop).
+func (c *scryNamed) faceArtCrop(name string) string {
+	if c.ImageURIs.ArtCrop != "" {
+		return c.ImageURIs.ArtCrop
+	}
+	if match := c.faceFor(name); match != nil {
+		return match.ImageURIs.ArtCrop
+	}
+	if len(c.CardFaces) > 0 {
+		return c.CardFaces[0].ImageURIs.ArtCrop
 	}
 	return ""
 }
@@ -551,17 +568,23 @@ func (a *artCache) named(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	artCrop := ""
+	if fileExists(a.artPath(key)) {
+		artCrop = "/art/blob/" + key + ".art.jpg"
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
 		Name      string `json:"name"`
 		ImageURIs struct {
-			Normal string `json:"normal"`
+			Normal  string `json:"normal"`
+			ArtCrop string `json:"art_crop,omitempty"`
 		} `json:"image_uris"`
 	}{
 		Name: name,
 		ImageURIs: struct {
-			Normal string `json:"normal"`
-		}{Normal: "/art/blob/" + key + ".jpg"},
+			Normal  string `json:"normal"`
+			ArtCrop string `json:"art_crop,omitempty"`
+		}{Normal: "/art/blob/" + key + ".jpg", ArtCrop: artCrop},
 	})
 }
 
@@ -693,12 +716,23 @@ func (a *artCache) servedDespiteSiblings(path string) func(bool, error) (bool, e
 // sha256 digest before it ever reaches filepath.Join — the one place this
 // package turns a request path into a filesystem path.
 func (a *artCache) blob(w http.ResponseWriter, r *http.Request) {
-	key := strings.TrimSuffix(r.PathValue("key"), ".jpg")
+	raw := r.PathValue("key")
+	isArt := strings.HasSuffix(raw, ".art.jpg")
+	var key string
+	if isArt {
+		key = strings.TrimSuffix(raw, ".art.jpg")
+	} else {
+		key = strings.TrimSuffix(raw, ".jpg")
+	}
 	if !hexKey.MatchString(key) {
 		http.NotFound(w, r)
 		return
 	}
-	f, err := os.Open(a.jpgPath(key))
+	path := a.jpgPath(key)
+	if isArt {
+		path = a.artPath(key)
+	}
+	f, err := os.Open(path)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -843,6 +877,13 @@ func (a *artCache) fetchCard(ctx context.Context, key, name string) (bool, error
 			return false, err
 		}
 	}
+	// Cache Scryfall's native art-only crop alongside normal when present.
+	// Best-effort: failure here never blocks serving the full card image.
+	if !fileExists(a.artPath(key)) {
+		if artURL := card.faceArtCrop(name); artURL != "" {
+			_ = a.downloadTo(ctx, a.artPath(key), key, artURL)
+		}
+	}
 	// One named response carries every face of the card: cache the OTHER
 	// faces too, so a transformed split/DFC the deck only names on one side
 	// is already on disk when a client asks for the face it transformed
@@ -883,6 +924,11 @@ func (a *artCache) cacheSiblingFaces(ctx context.Context, card *scryNamed, reque
 		if !fileExists(a.jpgPath(fkey)) {
 			if err := a.download(ctx, fkey, img); err != nil {
 				return nil, fmt.Errorf("cache sibling image %q: %w", fname, err)
+			}
+		}
+		if !fileExists(a.artPath(fkey)) {
+			if artURL := card.faceArtCrop(fname); artURL != "" {
+				_ = a.downloadTo(ctx, a.artPath(fkey), fkey, artURL)
 			}
 		}
 		if !fileExists(a.factsPath(fkey)) {
@@ -973,7 +1019,7 @@ func (a *artCache) createTemp(pattern string) (*os.File, error) {
 // retries cannot burst independently. A 429 here is backed off and retried the
 // same way lookupNamed does — the CDN honours the same header — so one name's
 // fetch never ends half-done because of a rate limit.
-func (a *artCache) download(ctx context.Context, key, imgURL string) error {
+func (a *artCache) downloadTo(ctx context.Context, dstPath, key, imgURL string) error {
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, imgURL, nil)
 		if err != nil {
@@ -1018,8 +1064,12 @@ func (a *artCache) download(ctx context.Context, key, imgURL string) error {
 		// nor the other demo process can observe a partially-written .jpg.
 		// Unique staging names let concurrent processes both publish the
 		// same key safely.
-		return os.Rename(tmp, a.jpgPath(key))
+		return os.Rename(tmp, dstPath)
 	}
+}
+
+func (a *artCache) download(ctx context.Context, key, imgURL string) error {
+	return a.downloadTo(ctx, a.jpgPath(key), key, imgURL)
 }
 
 func (a *artCache) writeMiss(key string) error {

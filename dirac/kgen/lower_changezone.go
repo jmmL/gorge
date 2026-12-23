@@ -16,6 +16,9 @@ func (lc *lowerCtx) changeZone(ps *params) error {
 	// the printed mana cost, which every cleave ability states), so the
 	// card stays refused there until the cost family lowers.
 	ps.consume("NonBasicSpell")
+	if lc.rollingEnd(ps) {
+		return nil // lower_rollingplay.go
+	}
 	if done, err := lc.imprintedReturnAll(ps); done || err != nil {
 		return err // lower_imprintzone.go
 	}

@@ -122,10 +122,10 @@ describe('announce-then-pay casts at priority', () => {
 
   it('gives the hand card a CAST shortcut worded for the route the click takes', () => {
     const me = player(0, [spell(22, 'Grixis Test')], []);
-    const off = render(HandFan, { props: { player: me, width: 1180, paymentActions: [action], autoPay: false } });
+    const off = render(HandFan, { props: { player: me, width: 1180, paymentActions: [action], autoPay: false, showChips: true } });
     expect(off.html).toContain('data-payment-card="act-1"');
     expect(off.html).toContain('aria-label="Cast Grixis Test, then choose mana"');
-    const on = render(HandFan, { props: { player: me, width: 1180, paymentActions: [action], autoPay: true } });
+    const on = render(HandFan, { props: { player: me, width: 1180, paymentActions: [action], autoPay: true, showChips: true } });
     expect(on.html).toContain('aria-label="Cast Grixis Test with suggested mana"');
   });
 });

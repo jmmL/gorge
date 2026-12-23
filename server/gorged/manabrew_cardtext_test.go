@@ -14,9 +14,7 @@ func TestManabrewCardTextServesTheBackFaceOfADFCByItsOwnName(t *testing.T) {
 	ac, hits := factsFixture(t, map[string]scryNamed{
 		"Insectile Aberration": {
 			Name: "Delver of Secrets // Insectile Aberration",
-			ImageURIs: struct {
-				Normal string `json:"normal"`
-			}{Normal: "/img/delver.jpg"},
+			ImageURIs: scryImageURIs{Normal: "/img/delver.jpg"},
 			CardFaces: []scryFace{
 				{Name: "Delver of Secrets", OracleText: "At the beginning of your upkeep..."},
 				{Name: "Insectile Aberration", OracleText: "Flying"},

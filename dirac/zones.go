@@ -91,6 +91,7 @@ func (pl *player) libRemove(o Obj) {
 
 // shuffleLib is gorge's rng.Shuffle over the library in gorge order.
 func (s *State) shuffleLib(p uint8) {
+	s.seenShuffle(p) // nobody knows the order any more (zone_seen.go)
 	pl := &s.pl[p]
 	l := pl.lib[pl.libLo:pl.libHi]
 	for i := len(l) - 1; i > 0; i-- {
@@ -150,6 +151,7 @@ func (s *State) detach(o Obj) kop.Zone {
 	case kop.ZoneCommand:
 		// the command zone is a place: no list to leave
 	}
+	s.seenLeave(o, from) // who still knows the card where it goes (zone_seen.go)
 	ob.zone = kop.ZoneNone
 	return from
 }

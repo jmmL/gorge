@@ -60,6 +60,7 @@
   import { seatRows } from '../lib/seattable';
   import { railEvents } from '../lib/dvr';
   import FloatingStack from '../components/FloatingStack.svelte';
+  import LastBotAction from '../components/LastBotAction.svelte';
   import { buildCardOwnerColour } from '../lib/logrender';
   import { href, navigate } from '../lib/router';
   import { getSeat } from '../lib/seat';
@@ -787,6 +788,9 @@
              A seat acts only on the live table route. -->
         {#if railSide === 'hidden'}
           <FloatingStack view={m.view} yields={panel?.yields ?? null} onYield={panel ? (key) => panel.addYield(key) : null} viewerSeat={seated ? (seatCtx?.seat ?? null) : null} />
+          {#if seated && seatCtx && !finished && mulligan === null && !m.view.over}
+            <LastBotAction view={m.view} events={m.dvr.events} viewerSeat={seatCtx.seat} />
+          {/if}
         {/if}
         {#if seated && seatCtx && m.match !== null && !finished && (mulligan !== null || m.view.over)}
           {#key m.match}
@@ -1058,6 +1062,11 @@
   }
   /* The hidden rail's pull tab: part of the rail, so hovering it opens the
      drawer; it sticks out of the drawer's left edge onto the board. */
+  /* Keep the centre strip's right-hand pills (? / Duel) clear of the vertical
+     Log · Options / Feedback edge tabs when the rail is hidden. */
+  .table.rail-hidden :global(.centre-strip) {
+    padding-right: 2.2rem;
+  }
   .table.rail-hidden .rail::before {
     content: 'Log · Options';
     position: absolute;

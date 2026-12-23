@@ -45,11 +45,15 @@
   <p class="hint" class:armed={combatBoard.attacker !== null || combatBoard.blocker !== null} data-combat-hint>{hint}</p>
   {#if logic.error}<p class="error" role="alert">{logic.error}</p>{/if}
   <div class="buttons">
-    {#if attacking}
-      <button type="button" class="ghost" data-attack-all disabled={logic.busy} onclick={(e) => { logic.attackWithAll(); blurAfterPointer(e); }}>All</button>
-    {/if}
-    {#if canNone}
-      <button type="button" class="ghost" data-no-attack={attacking || undefined} data-no-blocks={!attacking || undefined} disabled={logic.busy} onclick={(e) => { logic.declareNone(); blurAfterPointer(e); }}>{attacking ? 'No attack' : 'No blocks'}</button>
+    {#if attacking || canNone}
+      <div class="buttons-row">
+        {#if attacking}
+          <button type="button" class="ghost" data-attack-all disabled={logic.busy} onclick={(e) => { logic.attackWithAll(); blurAfterPointer(e); }}>All</button>
+        {/if}
+        {#if canNone}
+          <button type="button" class="ghost" data-no-attack={attacking || undefined} data-no-blocks={!attacking || undefined} disabled={logic.busy} onclick={(e) => { logic.declareNone(); blurAfterPointer(e); }}>{attacking ? 'No attack' : 'No blocks'}</button>
+        {/if}
+      </div>
     {/if}
     <button type="button" class="go" data-submit disabled={!logic.canSubmit || logic.busy} onclick={(e) => { logic.submit(e.ctrlKey); blurAfterPointer(e); }}>{submitLabel(decision)}</button>
   </div>
@@ -60,11 +64,11 @@
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 16.5rem;
+    width: 14rem;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 0.6rem 0.7rem 0.7rem;
+    gap: 5px;
+    padding: 0.5rem 0.6rem 0.6rem;
     border-radius: 12px;
     border: 1px solid color-mix(in srgb, #5b9bff 55%, var(--edge-inst));
     background: color-mix(in srgb, var(--instrument) 94%, transparent);
@@ -101,7 +105,15 @@
   }
   .buttons {
     display: flex;
-    gap: 6px;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .buttons-row {
+    display: flex;
+    gap: 5px;
+  }
+  .buttons-row .ghost {
+    flex: 1;
   }
   button {
     white-space: nowrap;

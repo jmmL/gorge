@@ -9,7 +9,8 @@
   import { pointerRelease } from '../../lib/pointer';
   import { digitMap, renderedOrder } from '../../lib/prompts/order';
   import CardImage from '../CardImage.svelte';
-  import CardTile from '../CardTile.svelte';
+  import CardDetail from '../CardDetail.svelte';
+  import { HoverCard, type AnchorRect } from '../../lib/carddetail.svelte';
   import Digit from './Digit.svelte';
   import BotPickTag from './BotPickTag.svelte';
   import { botPick } from '../../lib/botpick.svelte';
@@ -28,6 +29,26 @@
   const handById = $derived(new Map((mine?.hand ?? []).map((c) => [c.id, c])));
   const digits = $derived(digitMap(renderedOrder(decision, { filter: '' })));
   const bottomCount = $derived(decision.min);
+  const playDrawLabel = $derived(view.active >= 0 ? (view.active === seat ? 'You are on the play' : 'You are on the draw') : null);
+  const hover = new HoverCard();
+  let hovered = $state<CardView | null>(null);
+  let anchor = $state<AnchorRect | null>(null);
+  function rectOf(el: HTMLElement): AnchorRect {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.right };
+  }
+  function armCard(c: CardView, el: HTMLElement): void {
+    hovered = c;
+    hover.arm(c.id, () => { anchor = rectOf(el); });
+  }
+  function openCard(c: CardView, el: HTMLElement): void {
+    hovered = c;
+    hover.open(c.id, () => { anchor = rectOf(el); });
+  }
+  $effect(() => {
+    const cards = mine?.hand ?? [];
+    if (hovered !== null) hover.supervise(hovered.id, cards);
+  });
 
   // The opening hand is the whole screen's business for this one moment, so
   // the cards are sized to be read, not to match the board: one row when each
@@ -35,7 +56,7 @@
   // never taller than the window leaves room for.
   const GAP = 8;
   const PAD = 12;
-  const MIN_ONE_ROW = 150;
+  const MIN_ONE_ROW = 200;
   const MAX_W = 240;
   const RATIO = 1.4;
   let handW = $state(0);
@@ -47,9 +68,9 @@
     const count = Math.max(1, n);
     if (handW <= 0) return { cols: count, w: 104 };
     const width = (cols: number): number => (handW - 2 * PAD - (cols - 1) * GAP) / cols;
-    // Room left for the card rows: the window less the board's top lane,
-    // the panel title, the buttons and the paddings.
-    const byH = (rows: number): number => ((winH - 330) / rows - GAP) / RATIO;
+    // Room left for the card rows: the window less the top bar, panel title,
+    // hint, buttons, and paddings (~240px total on desktop/laptop).
+    const byH = (rows: number): number => ((winH - 240) / rows - GAP) / RATIO;
     const fit = (cols: number): number => Math.min(MAX_W, width(cols), byH(Math.ceil(count / cols)));
     // One row when the cards are readable that way; otherwise the column
     // count that makes the cards biggest (4 + 3 on a laptop, 2 a row on a phone).
@@ -99,9 +120,30 @@
 <svelte:window onresize={() => (winH = viewportH())} />
 
 {#if mull !== null && mull.phase === 'keep'}
+  <p class="hint mull-ctx" data-mulligan-context>
+    {keepN === 7 ? 'Opening hand (7)' : `${keepN} cards`}
+    {#if playDrawLabel} · <span class="count">{playDrawLabel}</span>{/if}
+  </p>
   <div class="hand" bind:clientWidth={handW} data-opening-hand data-card-count={keepN} style={`--cols:${keepLayout.cols};--card-w:${keepLayout.w}px`} aria-label="Your opening hand">
     <div class="cards" style:width={`${keepLayout.cols * keepLayout.w + (keepLayout.cols - 1) * GAP}px`}>
-      {#each mine?.hand ?? [] as c (c.id)}<CardTile card={c} />{/each}
+      {#each mine?.hand ?? [] as c (c.id)}
+        <div
+          class="keep-card"
+          role="button"
+          tabindex="0"
+          aria-label={c.name}
+          onpointerenter={(e) => armCard(c, e.currentTarget)}
+          onpointerleave={() => hover.close()}
+          onfocus={(e) => openCard(c, e.currentTarget)}
+          onblur={() => hover.close()}
+          onkeydown={(e) => hover.keydown(e)}
+        >
+          <CardImage card={c} />
+          {#if hover.show && hovered?.id === c.id && anchor}
+            <CardDetail card={c} {anchor} />
+          {/if}
+        </div>
+      {/each}
     </div>
   </div>
   <div class="choices" data-options>
@@ -116,17 +158,35 @@
 {:else if mull !== null && mull.phase === 'bottom'}
   <p class="hint" data-bottom-hint>
     Choose {bottomCount} {bottomCount === 1 ? 'card' : 'cards'} to put on the bottom of your library
-    <span class="count">({logic.picked.length} of {bottomCount})</span>
+    <span class="count">({logic.picked.length} of {bottomCount}){#if playDrawLabel} · {playDrawLabel}{/if}</span>
   </p>
   <div class="hand picking" bind:clientWidth={handW} data-opening-hand data-card-count={mull.cards.length} style={`--cols:${bottomLayout.cols};--card-w:${bottomLayout.w}px`} data-options aria-label="Choose cards to put on the bottom">
     <div class="cards" style:width={`${bottomLayout.cols * bottomLayout.w + (bottomLayout.cols - 1) * GAP}px`}>
     {#each mull.cards as opt (opt.index)}
       {@const card = cardFor(opt)}
       {@const at = logic.picked.indexOf(opt.index)}
-      <button class="pick" class:picked={at >= 0} type="button" data-option={opt.index} aria-pressed={at >= 0} aria-label={card ? card.name : opt.label} use:pointerRelease onclick={() => logic.toggle(opt.index)} disabled={logic.busy}>
+      <button
+        class="pick"
+        class:picked={at >= 0}
+        type="button"
+        data-option={opt.index}
+        aria-pressed={at >= 0}
+        aria-label={card ? card.name : opt.label}
+        use:pointerRelease
+        onpointerenter={(e) => card && armCard(card, e.currentTarget)}
+        onpointerleave={() => hover.close()}
+        onfocus={(e) => card && openCard(card, e.currentTarget)}
+        onblur={() => hover.close()}
+        onkeydown={(e) => hover.keydown(e)}
+        onclick={() => logic.toggle(opt.index)}
+        disabled={logic.busy}
+      >
         {#if card}<CardImage {card} />{:else}<span class="fallback">{opt.label}</span>{/if}
         <span class="key"><Digit n={digits.get(opt.index)} on={at >= 0} /></span>
         {#if at >= 0}<span class="order">Bottom{bottomCount > 1 ? ` ${at + 1}` : ''}</span>{/if}
+        {#if card && hover.show && hovered?.id === card.id && anchor}
+          <CardDetail {card} {anchor} />
+        {/if}
       </button>
     {/each}
     </div>
@@ -160,16 +220,20 @@
     flex: none;
   }
   .cards > :global(.tile-wrap),
+  .cards > .keep-card,
   .cards > .pick {
     flex: none;
     overflow: visible;
   }
-  @container (max-width: 26rem) {
-    .hand :global(.mana-symbols),
-    .hand :global(.blank__foot) {
-      display: none;
-    }
+  .keep-card {
+    position: relative;
+    line-height: 0;
+    border-radius: var(--radius-card);
   }
+  .mull-ctx {
+    padding-top: var(--sp-2);
+  }
+  /* Vector cards always show crisp mana symbols even on narrow viewports. */
   .pick {
     position: relative;
     display: block;
@@ -188,13 +252,16 @@
   .pick .key { position: absolute; bottom: 0.3em; left: 0.3em; line-height: 1; }
   .order {
     position: absolute;
-    top: -0.4em;
-    left: -0.4em;
-    font: 600 0.6875rem/1.3 var(--font-data);
+    top: -0.65rem;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font: 700 0.6875rem/1.3 var(--font-data);
     color: var(--felt-sunk);
     background: var(--gilt, #d4ad62);
-    border-radius: 2px;
-    padding: 0.15em 0.3em;
+    border-radius: 999px;
+    padding: 0.1em 0.55em;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
   }
   .fallback {
     display: inline-block;

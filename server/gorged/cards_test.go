@@ -74,9 +74,7 @@ func TestCardTextServesSixFieldsFromTheArtRecord(t *testing.T) {
 		"Llanowar Elves": {
 			Name: "Llanowar Elves", ManaCost: "{G}", TypeLine: "Creature — Elf Druid",
 			OracleText: "{T}: Add {G}.", Power: "1", Toughness: "1",
-			ImageURIs: struct {
-				Normal string `json:"normal"`
-			}{Normal: "/img/llanowar.jpg"},
+			ImageURIs: scryImageURIs{Normal: "/img/llanowar.jpg"},
 		},
 	})
 
@@ -112,9 +110,7 @@ func TestCardTextBeforeArtStillOneScryfallRequest(t *testing.T) {
 	ac, hits := factsFixture(t, map[string]scryNamed{
 		"Llanowar Elves": {
 			Name: "Llanowar Elves", OracleText: "{T}: Add {G}.",
-			ImageURIs: struct {
-				Normal string `json:"normal"`
-			}{Normal: "/img/llanowar.jpg"},
+			ImageURIs: scryImageURIs{Normal: "/img/llanowar.jpg"},
 		},
 	})
 	code, body := getJSON(t, ac.text, "/cards/named?exact=Llanowar%20Elves")
@@ -157,9 +153,7 @@ func TestCardTextBackfillsALegacyArtCacheWithoutReFetchingTheImage(t *testing.T)
 	ac, hits := factsFixture(t, map[string]scryNamed{
 		"Llanowar Elves": {
 			Name: "Llanowar Elves", OracleText: "{T}: Add {G}.",
-			ImageURIs: struct {
-				Normal string `json:"normal"`
-			}{Normal: "/img/llanowar.jpg"},
+			ImageURIs: scryImageURIs{Normal: "/img/llanowar.jpg"},
 		},
 	})
 	key := artKey("Llanowar Elves")
@@ -196,9 +190,7 @@ func TestCardTextTakesTheFrontFaceOfADoubleFacedCard(t *testing.T) {
 	ac, _ := factsFixture(t, map[string]scryNamed{
 		"Delver of Secrets": {
 			Name: "Delver of Secrets",
-			ImageURIs: struct {
-				Normal string `json:"normal"`
-			}{Normal: "/img/delver.jpg"},
+			ImageURIs: scryImageURIs{Normal: "/img/delver.jpg"},
 			CardFaces: []scryFace{
 				{ManaCost: "{U}", TypeLine: "Creature — Human Wizard", OracleText: "At the beginning of your upkeep...", Power: "1", Toughness: "1"},
 				{TypeLine: "Creature — Insect", OracleText: "Flying", Power: "3", Toughness: "2"},
@@ -224,9 +216,7 @@ func TestCardTextTakesTheMatchedFaceOfADoubleFacedCard(t *testing.T) {
 	ac, _ := factsFixture(t, map[string]scryNamed{
 		"Insectile Aberration": {
 			Name: "Delver of Secrets // Insectile Aberration",
-			ImageURIs: struct {
-				Normal string `json:"normal"`
-			}{Normal: "/img/delver.jpg"},
+			ImageURIs: scryImageURIs{Normal: "/img/delver.jpg"},
 			CardFaces: []scryFace{
 				{Name: "Delver of Secrets", ManaCost: "{U}", TypeLine: "Creature — Human Wizard", OracleText: "At the beginning of your upkeep...", Power: "1", Toughness: "1"},
 				{Name: "Insectile Aberration", TypeLine: "Creature — Insect", OracleText: "Flying", Power: "3", Toughness: "2"},

@@ -117,6 +117,9 @@ func (ic *instrCtx) opCastFree() error {
 	if _, ok := fl["Lands"]; ok {
 		ki.C |= 1 << 12 // the population may hold lands, offered as land plays (dirac/cast_freeland.go)
 	}
+	if _, ok := fl["EnergyMV"]; ok {
+		ki.B = kop.Const(1) // PlayCost$ PayEnergy<ConvertedManaCost>: the cast pays its mana value in energy (dirac/cast_freeenergy.go)
+	}
 	if _, ok := fl["Imprint"]; ok {
 		ki.C = int16(uint16(ki.C) | 1<<15) // ImprintPlayed$ True: every begun card joins the source's Imprinted list (dirac/cast_playimprint.go)
 	}

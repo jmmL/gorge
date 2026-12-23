@@ -30,7 +30,9 @@
     payment_actions: [planless],
   };
 
-  const autoPay = new URLSearchParams(window.location.search).get('case') === 'autopay-on';
+  const params = new URLSearchParams(window.location.search);
+  const autoPay = params.get('case') === 'autopay-on';
+  const showChips = params.get('chips') !== '0';
   const card = (id: number, name: string, types: string): CardView => ({
     id, name, types, printing: { name }, token: '', tapped: false, power: 0, toughness: 0,
     damage: 0, attacking: false, controller: 0, owner: 0, summon_sick: false,
@@ -43,4 +45,4 @@
   };
 </script>
 
-<HandFan {player} width={900} paymentActions={castableActions(decision, true, autoPay)} {autoPay} onCastPayment={(action) => cast.push(action.id)} />
+<HandFan {player} width={900} paymentActions={castableActions(decision, true, autoPay)} {autoPay} {showChips} onCastPayment={(action) => cast.push(action.id)} />

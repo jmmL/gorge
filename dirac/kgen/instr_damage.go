@@ -185,6 +185,14 @@ func (ic *instrCtx) opDamageAll() error {
 		ic.skipFilterCheck = true
 		return nil
 	}
+	if ic.cb.inDamageMap {
+		// inside a damage map (Chandra's Fury: DealDamage, DamageAll,
+		// DamageResolve): the sweep's hits join the map and are dealt with
+		// it as one damage batch (gorge's DamageMap$; kernel
+		// damageAllMapped), so a DamageDealtOnce line fires once with the
+		// total
+		ki.B.N |= kop.DamageAllMapped
+	}
 	return nil
 }
 

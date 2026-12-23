@@ -334,6 +334,18 @@ func foldMoveZone(g *state.Game, e *Event) {
 		if o.ExiledWith != 0 {
 			if src := g.Obj(o.ExiledWith); src != nil {
 				o.ExiledWithInc = src.Incarnation + 1
+				// A source that has left the battlefield (a Saga bounced
+				// with its chapter trigger still waiting) links the card to
+				// the permanent that was, not to the card in its new zone
+				// (CR 607.2a, 400.7): stamp that incarnation, so a recast
+				// of the card does not take the link over as a stack spell's
+				// own exile does (the stack->battlefield relink below; The
+				// Creation of Avacyn, exp 179 ev10 fx-mh3 pair 1161). Readers
+				// still find it from the departed card (ExiledWithInc ==
+				// Incarnation off the battlefield) and from the trigger.
+				if src.Incarnation > 0 && src.Zone != state.ZBattlefield && src.Zone != state.ZStack {
+					o.ExiledWithInc = src.Incarnation
+				}
 			}
 		}
 		if e.Text == "reversed" && o.HasPreStackEntry {
@@ -1286,6 +1298,14 @@ func move(g *state.Game, id state.ObjID, from, to state.Zone, countersRemain boo
 		if !wasBattlefield && !wasStack && to == state.ZStack {
 			o.Imprinted = nil
 			o.ImprintTokens = nil
+			// The forward exiled-with list too (CR 400.7, 607.2a): the
+			// battlefield entry below keeps a stack entry's list so a spell
+			// that exiled while on the stack stays linked, so a card cast
+			// again after leaving the battlefield must not carry the old
+			// permanent's links onto the stack (The Creation of Avacyn
+			// bounced and recast found the first incarnation's card, exp 179
+			// ev9 fx-mh3 pair 1075).
+			o.ExiledCards = nil
 		}
 		endSpellStoredNumbers(o, wasStack, to)
 		// X/CastFlags/Chosen* carry cast-time and choose-time information

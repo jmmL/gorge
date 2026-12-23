@@ -220,7 +220,7 @@ describe('PlaySettingsPanel — the OPTIONS editor (rendered)', () => {
     // The plain-word legend for Smart.
     expect(html).toContain('Smart = only if I have a play');
     // The plain-word option labels.
-    for (const label of ['If I can respond', 'Always', 'Never', 'If it targets me or my stuff and I can respond', "Don't stop", 'Stop if I can respond']) {
+    for (const label of ['If I can respond', 'Always', 'Never', 'Targets me/mine if I can respond', "Don't stop", 'Stop if I can respond']) {
       expect(html).toContain(label);
     }
     // Reset is a plain button with its plain name.

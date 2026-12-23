@@ -83,10 +83,10 @@ describe('layout profile model', () => {
     expect(a.panels.prompt.x).not.toBe(0.1);
   });
 
-  it('defaults prompts to the lower rail slot and round-trips rail width while accepting old profiles', () => {
+  it('defaults prompts to near-table and round-trips rail width while accepting old profiles', () => {
     const p = defaultProfile();
-    expect(p.panels.prompt.placement).toBe('dock-bottom');
-    expect(p.panels.prompt.placement).not.toBe('table');
+    expect(p.panels.prompt.placement).toBe('table');
+    expect(p.panels.prompt.placement).not.toBe('dock-bottom');
     p.panels.railWidth = 0.32;
     expect(p.panels.railWidth).not.toBe(defaultProfile().panels.railWidth);
     const roundTrip = validate(JSON.parse(JSON.stringify(p)));

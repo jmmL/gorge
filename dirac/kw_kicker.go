@@ -52,8 +52,16 @@ func (s *State) kickerCostOffer(k *prep, p uint8, c CardID, o Obj) bool {
 	cd := &k.t.Cards[c]
 	if rc := repeatPart(cd); rc != nil {
 		one, ok := repeatScale(*rc, 1)
+		if k.energyKickPair {
+			one.Flags &^= kop.CostPayEnergy // offerKickedEnergy took it already
+		}
 		return ok && s.pickCostPayable(k, p, &one, o)
 	}
 	kc := &cd.KickerCost
+	if k.energyKickPair && kc.Flags&kop.CostPayEnergy != 0 {
+		rest := *kc
+		rest.Flags &^= kop.CostPayEnergy
+		kc = &rest
+	}
 	return kc.Flags == 0 || s.pickCostPayable(k, p, kc, o)
 }

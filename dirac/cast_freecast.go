@@ -84,6 +84,7 @@ const (
 	freeLandsOn   = freeGY << 4 // the queue holds a land-capable Play's picks (freeLands): its lands are played
 	freeRemember  = freeGY << 5 // RememberPlayed$ True: the first begun cast is remembered (cast_playremember.go)
 	freeImprint   = freeGY << 6 // ImprintPlayed$ True: every begun card is imprinted on the resolution source (cast_playimprint.go)
+	freeEnergyMV  = freeGY << 7 // PlayCost$ PayEnergy<ConvertedManaCost>: each cast pays its mana value in energy (cast_freeenergy.go)
 
 	// castFreeImprint is OpCastFree's C bit 15 (the int16 operand's sign
 	// bit; read through uint16): ImprintPlayed$ True.

@@ -31,6 +31,7 @@ func (s *State) dugBottom(k *prep) {
 	for _, o := range list[:n] {
 		from := s.detach(o)
 		s.placeFrom(o, kop.ZoneLibrary, true, from, false, false)
+		s.SeenForget(o) // a random order (zone_seen.go)
 	}
 }
 
@@ -64,5 +65,6 @@ func (s *State) remBottom() {
 	for _, o := range list[:n] {
 		from := s.detach(o)
 		s.placeFrom(o, kop.ZoneLibrary, true, from, false, false)
+		s.SeenForget(o) // a random order (zone_seen.go)
 	}
 }

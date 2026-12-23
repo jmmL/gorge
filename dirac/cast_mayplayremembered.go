@@ -59,6 +59,9 @@ func (s *State) mayPlayRemembered(k *prep, in *kop.Instr, ctrl uint8) {
 			s.capFull(StallMayPlay)
 			return
 		}
+		if in.A.N == kop.DurPermanent {
+			s.rollNote(k, o) // cast_mayrolling.go
+		}
 		mk := uint8(in.B.N)&kop.MayPlayKinds | uint8(in.B.N>>8)&kop.MayPlayAdvKind
 		*s.mayAt(int(s.g.nmay)) = mayPlay{obj: o, ver: mayVerAt(s, o, zone, in.C&kop.MayPlayFollows != 0), ctrl: ctrl, until: grantUntil(uint8(in.A.N), mk, &headed) | payLifeMark(in.B.N), kind: mk | payLifeKind(in.B.N), turn: mayWord(s.turn) | convCMark(in.C)}
 		if in.B.N&kop.MayPlayOwner != 0 {

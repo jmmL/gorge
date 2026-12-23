@@ -21,7 +21,7 @@ func (s *State) InitObservedPriority(tbl *Table, p *Projection, starter, passes 
 	s.initCore(tbl, 2, seed, LockstepConfig(SurfaceAutopay))
 	s.ctl, s.turn, s.step, s.active, s.prio, s.passes = ctlPriority, p.Turn, p.Step, p.Active, p.Prio, passes
 	s.startPl, s.g.exBase = starter, p.Active
-	for seat := uint8(0); seat < 2; seat++ {
+	for seat := uint8(0); seat < 2; seat++ { // seat-ok: a Projection is a two-player observation (Spellbench v2)
 		pl := &s.pl[seat]
 		pl.cmd, pl.life, pl.landsPlayed, pl.pool = NoObj, p.Life[seat], p.Lands[seat], p.Pool[seat]
 	}
@@ -96,7 +96,7 @@ func (s *State) InitObservedPriority(tbl *Table, p *Projection, starter, passes 
 		}
 		s.attachQuiet(s.k(), s.objs[i].slot, s.objs[o.Attached].slot)
 	}
-	for seat := uint8(0); seat < 2; seat++ {
+	for seat := uint8(0); seat < 2; seat++ { // seat-ok: a Projection is a two-player observation (Spellbench v2)
 		pl := &s.pl[seat]
 		if pl.libLen() != int(p.LibN[seat]) || pl.handN != p.HandN[seat] ||
 			pl.graveN != p.GraveN[seat] || pl.exileN != p.ExileN[seat] {

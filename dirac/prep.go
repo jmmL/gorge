@@ -206,11 +206,8 @@ type prep struct {
 	// tapGrantPair: a granted convoke/improvise beside a card cast by an
 	// unverified route (kw_tapgrantpair.go): StallStackKwGrant at the start.
 	tapGrantPair bool
-	// copyExceptPair: a copy-with-exceptions entry beside an as-enters
-	// self-Clone choice (repl_copyexceptpair.go): StallCopyExceptRebase.
-	copyExceptPair bool
 	// energyKickPair: an energy-paid kicker/repeated payment beside an
-	// energy-paid mana ability (cost_energypair.go): StallEnergyKickMana.
+	// energy-paid mana ability (cost_energypair.go): the energy is priced once.
 	energyKickPair bool
 	casualty       bool // some card has Casualty (kw_casualty.go): guards the casualty cast offer
 	mayhem         bool // some card has Mayhem (kw_mayhem.go): guards the discard mark, the cast mark and the graveyard offer

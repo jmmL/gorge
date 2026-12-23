@@ -81,12 +81,7 @@
     max-height: 22rem;
     overflow-y: auto;
     container-type: inline-size;
-    --card-w: clamp(3.75rem, calc((100cqw - (var(--n) - 1) * var(--sp-2)) / var(--n)), var(--play-card-w));
+    --card-w: clamp(8.5rem, calc((100cqw - (var(--n) - 1) * var(--sp-2)) / var(--n)), 13rem);
   }
-  @container (max-width: 26rem) {
-    .row :global(.mana-symbols),
-    .row :global(.blank__foot) {
-      display: none;
-    }
-  }
+  /* Vector cards always show crisp mana symbols even on narrow viewports. */
 </style>

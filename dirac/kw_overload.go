@@ -54,10 +54,45 @@ func (s *State) offerOverloadHand(k *prep, d *Decision, p uint8, o Obj, c CardID
 	if !s.spellCostsFeasible(k, c, p, o) || !s.altAddCastable(k, c, p, o, &oc, av) {
 		return
 	}
+	if k.sacMana && !s.overloadWitness(k, p, c, o, &oc) {
+		return
+	}
 	if s.castHeldOut(o) {
 		return
 	}
 	d.add(MakeAction(AkCast, TCode(o), castOverloadTgt, 0))
+}
+
+// overloadWitness mirrors gorge's potentialWitnessReaches for the overloaded
+// cast (kickWitness for a kicked one): the planner's witness sacrifices the
+// sources its plan needs before the play is offered again, and lets at most
+// witnessWaits stacked triggers resolve, so a sorcery-speed overload paid by
+// three Eldrazi Spawn beside two Writhing Chrysalis (six dies triggers) is
+// not offered, unless those triggers win the game (CR 601.2g-h, 603.3; exp
+// 179 ev12 std-mh3 pair 361). The overloaded cast announces no target (CR
+// 702.96b), so no target is rechecked.
+//
+//go:noinline
+func (s *State) overloadWitness(k *prep, p uint8, c CardID, o Obj, cost *kop.ManaCost) bool {
+	if !s.anySacSource(k, p) || !s.subs[kop.TrigSacrificed].or(s.subs[kop.TrigDies]).or(s.subs[kop.TrigLeaves]).any() {
+		return true
+	}
+	tmp := s.fork()
+	defer s.unfork()
+	n0 := tmp.npend
+	var pk planner
+	pk.try = true
+	tmp.tapForPK(k, p, cost, 0, NoObj, false, false, &pk)
+	if !pk.found || !plannerConsumesSac(&pk) {
+		return true
+	}
+	if chk := (planner{dry: true, noGrant: true}); !s.tapForPKFound(k, p, cost, &chk) {
+		return true // only a granted source completes it: the prefix search's play, no witness (kickWitness)
+	}
+	if !s.witnessOverWaits(k, p, c, o, int(tmp.npend)-int(n0)) {
+		return true
+	}
+	return tmp.witnessEndsGameWon(k, p, c, n0)
 }
 
 // overloadProg is the program the resolving entry runs: the overloaded

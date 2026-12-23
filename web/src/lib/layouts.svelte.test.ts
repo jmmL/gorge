@@ -35,7 +35,7 @@ describe('LayoutStore', () => {
   it('the hand card size writes through edit and survives a reload', () => {
     const s = memStorage();
     const a = new LayoutStore(s);
-    expect(a.profile.hand.scale).toBe(1);
+    expect(a.profile.hand.scale).toBe(1.05);
     a.edit((q) => (q.hand.scale = 1.35));
     expect(a.profile.hand.scale).toBe(1.35);
     const b = new LayoutStore(s);
@@ -65,6 +65,6 @@ describe('LayoutStore', () => {
   it('the floating prompt position is saved as a clamped viewport fraction', () => {
     const st = new LayoutStore(memStorage());
     st.setPromptPosition(1.4, -0.2);
-    expect(st.prompt).toEqual({ placement: 'dock-bottom', x: 1, y: 0 });
+    expect(st.prompt).toEqual({ placement: 'table', x: 1, y: 0 });
   });
 });

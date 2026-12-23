@@ -70,6 +70,12 @@ func (lc *lowerCtx) nodeCondition(ps *params) (lCond, error) {
 	if c, ok, err := lc.effectPairCondition(ps); ok || err != nil { // lower_effectremember.go
 		return c, err
 	}
+	if c, ok, err := lc.exwPresentCondition(ps); ok || err != nil { // lower_avacyn.go
+		return c, err
+	}
+	if c, ok, err := lc.castHandBoundCondition(ps); ok || err != nil { // lower_casthandbound.go
+		return c, err
+	}
 	if cp, ok := ps.get("ConditionPresent"); ok {
 		if d, ok := ps.get("ConditionDefined"); ok && strings.TrimSpace(d) == "Collected" {
 			return lc.collectedCondition(ps, cp) // lower_collectedevidence.go
@@ -168,6 +174,16 @@ func (lc *lowerCtx) nodeCondition(ps *params) (lCond, error) {
 				lc.markDestroyedTargetLKI(ref, cp) // lower_remembered.go
 			}
 			c.Kind, c.Ref = cRefMatches, ref
+			if strings.Contains(cp, "+inZoneBattlefield") && ref.Kind == rRemembered {
+				// the word is no filter test (filter.go reads it as implied by
+				// a battlefield context), but a defined group read where it
+				// lies is not one: gorge's wordInZone counts only the group's
+				// cards on the battlefield (Planar Genesis: the chosen card
+				// left in the library is not "inZoneBattlefield"). The
+				// kernel's RefMatches counts battlefield objects only under
+				// Zone (exprs.go)
+				c.Zone = zBattlefield
+			}
 		}
 		if cmp, ok := ps.get("ConditionCompare"); ok {
 			op, v, err := lc.cmpSpec(cmp)

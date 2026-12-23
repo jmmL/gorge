@@ -1454,6 +1454,12 @@ func (s *State) stepGen(k *prep, d *Decision) bool {
 		// CR 601.2g window pays what the pool does not, and a cost neither can
 		// cover reverses the cast (CR 733.1), the card back in its zone and
 		// still remembered (the forget only commits with the cast).
+		if s.g.freeP&freeEnergyMV != 0 {
+			if !s.beginEnergyCast(k, o, ctrl) { // cast_freeenergy.go
+				continue // its energy cannot cover the mana value: gorge declines the YES
+			}
+			return false
+		}
 		if s.g.freeP&freePaid != 0 {
 			holder := s.prio
 			s.prio = ctrl // the caster (beginCast reads it)

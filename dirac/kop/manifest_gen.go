@@ -1849,6 +1849,13 @@ const ExtTwoPilesEach ExtOp = 124
 
 func init() { extOpNames[ExtTwoPilesEach] = "TwoPilesEach" }
 
+// ExtOp (dirac/manifest/ExtOp/ExtExileTurnUpExw)
+//
+// SetState Mode$ TurnFaceUp Defined$ ExiledWith (The Creation of Avacyn's "turn the exiled card face up"): each card in exile that the resolving source exiled face down is turned face up in place (gorge effSetState's setStateExileTurnUp arm, events.ExileTurnFaceUp; foldExileTurnFaceUp clears FaceDown only, the ExiledWith link stays). The kernel clears the face bits of the osExw record and keeps the link. dirac/zone_exileturnup.go.
+const ExtExileTurnUpExw ExtOp = 292
+
+func init() { extOpNames[ExtExileTurnUpExw] = "ExileTurnUpExw" }
+
 // FilterWord (dirac/manifest/FilterWord/FwAttacking)
 //
 // FwAttacking: the battlefield permanent is attacking (FAttacking). An object off the battlefield fails closed.
@@ -3059,6 +3066,11 @@ const Tf5DmgNoContract TrigFlags5 = 1 << 7
 //
 // Tf6DrawerNotActive (Trigger.Flags6): a Drawn line whose ValidCard$ is Card.OwnedBy Opponent.NonActive (Forge writes Opponent.!Active; the cards parse folds the spelling, engine/cards/parse.go canonicalNonActive): the drawn card's OWNER -- the drawing player, CR 108.4a -- is not the active player (Tataru Taru's "whenever an opponent draws a card, if it isn't that player's turn"). gorge evaluates the qualifier through playerSpecQualifierNonActive (engine/effects/player_filter.go) on the owner seat, beside the WhoseOpp gate that reads the opponent half; the kernel reads the bit against State.active in its TrigDrawn arms (dirac/triggers_gen.go playerTrigGenObj, dirac/zones.go firePlayer).
 const Tf6DrawerNotActive TrigFlags6 = 1 << 0
+
+// TrigFlags6 (dirac/manifest/TrigFlags6/Tf6CastHandBound)
+//
+// Tf6CastHandBound (Trigger.Flags6): an ETB trigger of the card itself whose body reads ConditionDefined$ TriggeredCard | ConditionPresent$ Card.wasCastFromYourHandByYou (Amped Raptor's "then if you cast it from your hand"): as it triggers, the pending trigger's x is 1 when the entering object is the resolving spell its controller cast from their own hand, else 0 (gorge reads the permanent's kept CastInfo; dirac/trig_castprovenance.go bindTrigCastHand), and the body's condition reads x. Never with Tf2XBound, Tf2SpentBound or Tf3ConvergeBound (they share x).
+const Tf6CastHandBound TrigFlags6 = 1 << 1
 
 // TypeMask (dirac/manifest/TypeMask/TVanguard)
 //

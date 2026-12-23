@@ -56,6 +56,11 @@ func (s *State) mayAsk(k *prep, in *kop.Instr) bool {
 		if !s.optMoveRememberedAsks(k, in, next) { // zone_optionalmoves.go
 			return true
 		}
+	case kop.MayGuardMoveExw:
+		if !s.exwInExile() { // zone_exileturnup.go
+			return true
+		}
+		s.exwPickStart() // zone_exileturnup.go: one ask per card when the set holds more than one
 	case kop.MayGuardLibraryTop:
 		if !s.libTopExists() { // zone_toplibrary.go
 			return true

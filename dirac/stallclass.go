@@ -142,8 +142,8 @@ var stallUnmodelledReasons = [...]uint8{
 	StallExileRider,        // a dies-to-exile rider (Kalitas's Zombie token) that competes with another replacement, whose source left before the move, or whose prog asks: gorge orders or resolves it in full (repl_exilerider.go)
 	StallRetraceGrant,      // a granted retrace offer the retrace walk does not price: gorge offers the cast, the kernel withholds it (kw_retrace.go)
 	StallGraveLossGrant,    // a graveyard card that lost all abilities beside a grant the kernel cannot order against the removal (static_graveabilityloss.go)
-	StallCopyExceptRebase,  // a copy-with-exceptions entry beside an as-enters self-Clone choice: gorge rebases the exceptions on the chosen face (repl_copyexceptpair.go)
-	StallEnergyKickMana,    // an energy-paid kicker or replicate beside an energy mana ability: gorge's payment search may spend the energy either way (cost_energypair.go)
+	StallCopyExceptRebase,  // a copy with exceptions entered as a card with an as-enters self-Clone choice: gorge rebases the exceptions on the chosen face (repl_copyexceptpair.go)
+	StallEnergyKickMana,    // no longer raised: the kicked cast's energy is held back from the mana sources (cost_energypair.go)
 }
 
 // initStall is the reason a game of nseat players on this table stalls at its
@@ -212,12 +212,6 @@ func (p *prep) initStallSkip(nseat uint8, skipCA bool) uint8 {
 	}
 	if p.tapGrantPair {
 		return StallStackKwGrant // kw_tapgrantpair.go tapGrantPairOn
-	}
-	if p.copyExceptPair {
-		return StallCopyExceptRebase // repl_copyexceptpair.go copyExceptPairOn
-	}
-	if p.energyKickPair {
-		return StallEnergyKickMana // cost_energypair.go energyKickPairOn
 	}
 	return StallNone
 }
@@ -329,16 +323,8 @@ func pairRefusalN(t *kop.Table, nseat int) (r *kop.PairRefusal) {
 		text, a, b = gainsOfStallPair(t) // static_gainsofpair.go
 	case StallLandGrant:
 		text, a, b = landGrantPairText(t, pp, g) // static_landgrantpair.go
-	case StallEnergyKickMana:
-		text = "an energy-paid kicker or repeated payment beside a mana ability that pays energy: the kernel prices the two against the whole energy count, gorge's offer does not"
-		a = func(c *kop.CardDef, _ int) bool { return energyKickCard(c) }
-		b = func(c *kop.CardDef, _ int) bool { return energyManaCard(c) }
-	case StallCopyExceptRebase:
-		text = "a copy with exceptions made as a permanent enters beside an as-enters self-Clone choice: gorge re-bases the copy before the inherited choice and drops the exceptions"
-		a = func(c *kop.CardDef, _ int) bool { return copyExceptCard(c) }
-		b = func(c *kop.CardDef, _ int) bool { return selfCloneEntryCard(c) }
 	case StallStackKwGrant:
-		text = "a granted convoke or improvise beside a card cast by emerge, offering, plot, warp, sneak, web-slinging, may-flash, mayhem or harmonize: gorge's announcement for those routes under a grant is unverified"
+		text = "a granted convoke or improvise beside a card cast by offering, plot, warp, sneak, web-slinging, may-flash, mayhem or harmonize: gorge's announcement for those routes under a grant is unverified"
 		a = func(c *kop.CardDef, _ int) bool { return tapGrantCard(t, c) }
 		b = func(c *kop.CardDef, _ int) bool { return tapGrantRouteCard(c) }
 	case StallDiamondMix:

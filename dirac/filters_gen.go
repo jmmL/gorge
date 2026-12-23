@@ -413,8 +413,14 @@ func (s *State) xBoundPayable(k *prep, a *kop.Ability, c CardID, p uint8, src Sl
 	}
 	bound := false
 	var boundModes uint8 // a charm's modes an X-bound slot serves
+	// a protection quality reads a spell's own mana value, X in it
+	// (protSpellXMV): any slot that can take a permanent or card is bound
+	// too (protXBoundTarget), and for a charm only in the modes it serves,
+	// so Kozilek's Command's player modes still stand beside a protection
+	// card in the table (exp 179 ev12 std-mh3 pairs 305, 1059)
+	prot := src == NoSlot && protXBoundTarget(k, a)
 	for i := 0; i < int(a.NTargets); i++ {
-		if xBoundTarget(k.t, &a.Targets[i]) {
+		if xBoundTarget(k.t, &a.Targets[i]) || prot && a.Targets[i].Kind != kop.TgtPlayer {
 			bound = true
 			boundModes |= a.TgtModes[i]
 			if a.TgtModes[i] == 0 {
@@ -437,8 +443,6 @@ func (s *State) xBoundPayable(k *prep, a *kop.Ability, c CardID, p uint8, src Sl
 			bound = false
 		}
 	}
-	// a protection quality reads a spell's own mana value, X in it (protSpellXMV)
-	bound = bound || src == NoSlot && protXBoundTarget(k, a)
 	if !bound {
 		return true
 	}

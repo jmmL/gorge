@@ -45,6 +45,13 @@ type CardCoverage struct {
 	// Evidence, Unused, Totals and WriteTSV never read them.
 	Branch     map[string]int
 	BranchKeys []string
+	// Offered and Chosen count, per offer key (testkit/cardcov's offer keys),
+	// the agreed decisions that offered the card that option and the times it
+	// was applied; OfferKeys are the keys the card's script owes (offers.go).
+	// Reporting only, like Branch.
+	Offered   map[string]int `json:",omitempty"`
+	Chosen    map[string]int `json:",omitempty"`
+	OfferKeys []string       `json:",omitempty"`
 }
 
 // NewCoverage is an empty Coverage.
@@ -310,10 +317,22 @@ func realCardName(e *rules.Engine, id state.ObjID) string {
 // installed at the first agreed decision (a Check that never reports) and
 // the game's coverage is written to *out when it ends (Finish). Any Check or
 // Finish already in rc still runs.
+//
+// The offer counters (offers.go) ride the same hooks: the gorge side counts
+// each agreed decision's options as offered (and each elided one-option
+// decision), and each applied option as chosen.
 func WithCoverage(rc RunConfig, m *Matchup, out **Coverage) RunConfig {
 	check, finish := rc.Check, rc.Finish
+	var oc *offerCounter
 	rc.Check = func(g *GorgeSide, k Side) *Divergence {
 		g.ArmCoverage()
+		if g.offers == nil {
+			if oc == nil {
+				oc = newOfferCounter(m)
+			}
+			g.offers = oc
+		}
+		g.offers.observeOffers(g)
 		if check != nil {
 			return check(g, k)
 		}
@@ -321,6 +340,9 @@ func WithCoverage(rc RunConfig, m *Matchup, out **Coverage) RunConfig {
 	}
 	rc.Finish = func(g *GorgeSide) {
 		*out = CoverageOf(g, m)
+		if oc != nil {
+			oc.fold(*out, m)
+		}
 		if finish != nil {
 			finish(g)
 		}
@@ -359,6 +381,21 @@ func (c *Coverage) Merge(o *Coverage) {
 		}
 		for k, v := range oc.Used {
 			cc.Used[k] += v
+		}
+		if cc.OfferKeys == nil && oc.OfferKeys != nil {
+			cc.OfferKeys = append([]string{}, oc.OfferKeys...)
+		}
+		for k, v := range oc.Offered {
+			if cc.Offered == nil {
+				cc.Offered = map[string]int{}
+			}
+			cc.Offered[k] += v
+		}
+		for k, v := range oc.Chosen {
+			if cc.Chosen == nil {
+				cc.Chosen = map[string]int{}
+			}
+			cc.Chosen[k] += v
 		}
 	}
 }

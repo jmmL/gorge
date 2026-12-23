@@ -1883,6 +1883,9 @@ func (cb *cardBuilder) trigger(t *lTrigger) (kop.Trigger, error) {
 		}
 		kt.Flags6 |= kop.Tf6DrawerNotActive
 	}
+	if t.CastHandBound {
+		kt.Flags6 |= kop.Tf6CastHandBound // lower_casthandbound.go
+	}
 	if t.OppCause {
 		if t.Event != "Discarded" || kt.Flags&kop.TfSelf == 0 || t.Cycled {
 			return kt, fmt.Errorf("discard cause on a %s trigger", t.Event)

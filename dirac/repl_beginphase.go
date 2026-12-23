@@ -93,7 +93,7 @@ func (s *State) phaseSkipNext(k *prep, next kop.Step) kop.Step {
 					if r.Cond != 0 && !s.condEval(k, r.Cond, evalCtx{src: s.perms[sl].obj, srcSl: sl, ctrl: s.perms[sl].ctrl}) {
 						continue
 					}
-					landed = s.phaseSkipLanded(k, landed)
+					landed, _ = s.addPhaseSkipped(k, landed, s.phaseSkipLanded(k, landed)) // act_addphase.go
 					skipped = true
 					return false
 				}

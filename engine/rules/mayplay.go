@@ -1254,6 +1254,17 @@ func (e *Engine) mayPlayKinds(p state.PlayerID, id state.ObjID) (plain, mutate, 
 func (e *Engine) effectGrantSpecContext(ce *state.ContinuousEffect) effects.SpecContext {
 	sc := e.withNames(effects.NewSpecContext(ce.Controller, ce.Source))
 	sc.Remembered, sc.Resolving = pay.RememberedTargets(ce.Remembered), true
+	if ce.ForgetOnMoved != "" {
+		// The grant keeps its own list and drops a card as it leaves the
+		// ForgetOnMoved$ zone (CR 400.7: the card that comes back is a new
+		// object; CR 611.2c). In Forge the static lives on the Effect card,
+		// whose Remembered list is exactly that one, so the host card's
+		// durable list never widens it: Unstable Amulet's host still
+		// remembers the card it exiled after that card was cast, and the
+		// union offered the card again once it was exiled anew from the
+		// graveyard (exp 179 ev8, fx-mh3 pair 475).
+		sc.SourceRememberedStrict = true
+	}
 	if ce.ChosenBound {
 		sc.Chosen = pay.RememberedTargets(ce.Chosen)
 		sc.ChosenValid = true

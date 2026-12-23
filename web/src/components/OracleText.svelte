@@ -23,29 +23,48 @@
   const segments = $derived(oracleSegments(text));
 </script>
 
-{#each segments as seg, i (i)}{#if seg.kind === 'text'}{seg.text}{:else if seg.kind === 'mana'}<ManaSymbols cost={seg.symbol.text} size="inline" />{:else if seg.kind === 'tap'}<span class="ic" title="tap">T</span>{:else if seg.kind === 'untap'}<span class="ic" title="untap">Q</span>{:else}<span class="ic" title="energy">E</span>{/if}{/each}
+{#each segments as seg, i (i)}{#if seg.kind === 'text'}{seg.text}{:else if seg.kind === 'mana'}<ManaSymbols cost={seg.symbol.text} size="inline" />{:else if seg.kind === 'tap'}<span class="ic ic--tap" title="tap" aria-label="tap"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.2 4.2a7.8 7.8 0 0 1 6.7 3.9l1.8-1.1a.6.6 0 0 1 .9.6l-.9 5.5a.6.6 0 0 1-.8.5l-5.2-1.8a.6.6 0 0 1-.1-1.1l1.7-1a4.8 4.8 0 1 0 .2 5.4.9.9 0 0 1 1.5 1A7.8 7.8 0 1 1 12.2 4.2z" /></svg></span>{:else if seg.kind === 'untap'}<span class="ic ic--untap" title="untap" aria-label="untap"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.8 4.2a7.8 7.8 0 0 0-6.7 3.9L3.3 7a.6.6 0 0 0-.9.6l.9 5.5a.6.6 0 0 0 .8.5l5.2-1.8a.6.6 0 0 0 .1-1.1l-1.7-1a4.8 4.8 0 1 1-.2 5.4.9.9 0 0 0-1.5 1 7.8 7.8 0 1 0 5.8-11.9z" /></svg></span>{:else}<span class="ic ic--energy" title="energy" aria-label="energy">E</span>{/if}{/each}
 
 <style>
-  /* The non-mana icons: an outlined disc, deliberately NOT the filled stone
-     disc the unknown mana pip wears — {T} is not mana and must not read as
-     one. Same 12px geometry as the inline mana pip so a line mixing both
-     sits on one rhythm. */
+  /* The non-mana icons ({T}, {Q}, {E}): 1:1 circular discs matching the inline
+     mana pip rhythm so lines like "{T}: Add {G}." align cleanly. */
   .ic {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-width: 12px;
-    height: 12px;
-    padding: 0 2px;
-    border: 1px solid var(--ink-dim);
-    border-radius: 999px;
-    color: var(--ink-dim);
+    width: var(--pip-inline-size, 14px);
+    height: var(--pip-inline-size, 14px);
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    border-radius: 50%;
     font-family: var(--font-ui);
-    font-size: var(--t-10);
-    font-weight: 600;
+    font-size: var(--pip-inline-font, var(--t-10));
+    font-weight: 700;
     line-height: 1;
     letter-spacing: 0;
     vertical-align: middle;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25), 0 1px 1px rgb(0 0 0 / 0.35);
+  }
+  .ic svg {
+    width: var(--pip-inline-svg, 10px);
+    height: var(--pip-inline-svg, 10px);
+    display: block;
+    flex: none;
+  }
+  .ic--tap {
+    background: #cbc5b8;
+    color: #191613;
+  }
+  .ic--untap {
+    background: #1c1915;
+    color: #efe9dc;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 1px 1px rgb(0 0 0 / 0.4);
+  }
+  .ic--energy {
+    border: 1px solid var(--ink-dim);
+    color: var(--ink-dim);
+    background: transparent;
+    box-shadow: none;
   }
 </style>

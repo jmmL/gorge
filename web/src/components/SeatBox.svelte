@@ -32,21 +32,46 @@
   } = $props();
 
   const art = $derived(player.commanders?.[0]?.name ?? null);
+  const targetOption = $derived.by(() => {
+    if (!glow.target || !options) return null;
+    const list = options.byPlayer.get(player.seat) ?? [];
+    return list.length === 1 ? list[0] : null;
+  });
+  function onBoxClick(e: MouseEvent): void {
+    if (!targetOption || !options) return;
+    e.stopPropagation();
+    options.post(targetOption.index, false, e.ctrlKey);
+  }
+  function onBoxKeydown(e: KeyboardEvent): void {
+    if (!targetOption || !options) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      options.post(targetOption.index, false, e.ctrlKey);
+    }
+  }
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <section
   class="seat-box"
   class:target={glow.target}
+  class:targetable={targetOption !== null}
   class:attacked={glow.attacked}
   class:priority
   class:lost={player.lost}
   style:--seat={colour}
   data-seat-anchor={player.seat}
   data-seat-box={player.seat}
+  title={targetOption ? `Target ${name}` : undefined}
+  role={targetOption ? 'button' : undefined}
+  tabindex={targetOption ? 0 : undefined}
+  onclick={onBoxClick}
+  onkeydown={onBoxKeydown}
   aria-label={`${name}${active ? ', your turn' : ''}${priority ? ', you have priority' : ''}: ${player.life} life`}
 >
   <div class="top">
-    <Avatar {name} {colour} {art} size={36} />
+    <Avatar {name} {colour} {art} size={28} />
     <span class="name" title={name}>{name}</span>
     {#if active}<span class="turn">Turn</span>{/if}
     <span class="life" data-life data-motion-anchor={`${player.seat}:life`}><TickNumber value={player.life} /></span>
@@ -64,7 +89,7 @@
     justify-content: center;
     gap: var(--sp-1);
     min-width: 0;
-    padding: var(--sp-2) var(--sp-3);
+    padding: var(--sp-2);
     border: 1px solid var(--edge-inst);
     border-radius: 10px;
     background: var(--instrument);
@@ -76,25 +101,25 @@
   .top {
     display: flex;
     align-items: center;
-    gap: var(--sp-2);
+    gap: 6px;
     min-width: 0;
   }
   .name {
     min-width: 0;
     font-family: var(--font-serif);
     font-weight: 700;
-    font-size: var(--t-20);
+    font-size: var(--t-16);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .turn {
     flex: none;
-    padding: 0 0.45em;
+    padding: 0 0.35em;
     border-radius: 999px;
     background: var(--gilt);
     color: var(--felt-sunk);
-    font-size: var(--t-11);
+    font-size: var(--t-10);
     font-weight: 600;
   }
   .life {
@@ -102,7 +127,7 @@
     flex: none;
     font-family: var(--font-serif);
     font-weight: 700;
-    font-size: var(--t-28);
+    font-size: var(--t-24, 1.5rem);
     line-height: 1;
   }
   /* The counts line and the mana pool each get a full-width row. The own
@@ -132,6 +157,9 @@
   }
   .seat-box.target {
     box-shadow: 0 0 0 2px var(--verdigris), 0 0 16px color-mix(in srgb, var(--verdigris) 55%, transparent);
+  }
+  .seat-box.targetable {
+    cursor: pointer;
   }
   .seat-box.attacked {
     box-shadow: 0 0 0 2px var(--ember), 0 0 16px color-mix(in srgb, var(--ember) 55%, transparent);
